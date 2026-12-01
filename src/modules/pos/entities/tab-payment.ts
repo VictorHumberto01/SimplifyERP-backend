@@ -12,6 +12,8 @@ export interface ITabPaymentProps {
   received: Money | null;
   change: Money;
   createdById: string | null;
+  /** Turno de caixa em que o pagamento entrou. */
+  cashSessionId: string | null;
   createdAt: Date;
 }
 
@@ -21,15 +23,17 @@ export class TabPayment extends BaseEntity<ITabPaymentProps> {
   get received() { return this.props.received; }
   get change() { return this.props.change; }
   get createdById() { return this.props.createdById; }
+  get cashSessionId() { return this.props.cashSessionId; }
   get createdAt() { return this.props.createdAt; }
 
-  static create(props: Optional<ITabPaymentProps, "received" | "change" | "createdById" | "createdAt">, id?: string) {
+  static create(props: Optional<ITabPaymentProps, "received" | "change" | "createdById" | "cashSessionId" | "createdAt">, id?: string) {
     return new TabPayment(
       {
         ...props,
         received: props.received ?? null,
         change: props.change ?? Money.fromCents(0),
         createdById: props.createdById ?? null,
+        cashSessionId: props.cashSessionId ?? null,
         createdAt: props.createdAt ?? new Date(),
       },
       id,

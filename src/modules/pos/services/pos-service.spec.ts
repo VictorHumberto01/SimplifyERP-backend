@@ -19,6 +19,12 @@ import { ModuleKey } from "@prisma/client";
 import { PaymentMethod } from "../entities/tab-payment";
 import { DiscountType } from "../entities/value-objects/discount";
 import { InMemoryTabRepository } from "../tests/in-memory-tab-repository";
+import { InMemoryCashSessionRepository } from "../tests/in-memory-cash-repositories";
+import { CashRegisterUseCase } from "../use-cases/cash-register.use-case";
+import { InMemoryDailyClosingRepository } from "../tests/in-memory-cash-repositories";
+import { BillingUseCase } from "../use-cases/billing.use-case";
+import { CashService } from "./cash-service";
+import { toBusinessDate } from "@/core/utils/business-date";
 import { CheckoutTabUseCase } from "../use-cases/checkout-tab.use-case";
 import { DailySummaryUseCase } from "../use-cases/daily-summary.use-case";
 import { GetTabUseCase } from "../use-cases/get-tab.use-case";
@@ -31,7 +37,7 @@ const owner: IRequester = { accountId: "owner", tenantId: "tenant-1", canManageE
 const cashier: IRequester = { accountId: "cashier", tenantId: "tenant-1", canManageEstablishment: false, workstationId: null };
 const otherTenant: IRequester = { accountId: "x", tenantId: "tenant-2", canManageEstablishment: true, workstationId: null };
 
-async function build(active: ModuleKey[] = [ModuleKey.POS, ModuleKey.DIGITAL_MENU]) {
+async function build(active: ModuleKey[] = [ModuleKey.POS, ModuleKey.DIGITAL_MENU], openCash = true) {
   const gateway = {
     getPrimaryEstablishment: async (tenantId: string) => ({ id: `est-${tenantId}`, tenantId, name: "Casa" }),
     isModuleEnabled: async (_t: string, module: ModuleKey) => active.includes(module),
@@ -51,6 +57,8 @@ async function build(active: ModuleKey[] = [ModuleKey.POS, ModuleKey.DIGITAL_MEN
   const productCatalog = new ProductCatalogGateway(products);
 
   const tabs = new InMemoryTabRepository();
+  const cashSessions = new InMemoryCashSessionRepository(tabs);
+  const cash = new CashRegisterUseCase(cashSessions);
   const broker = new InMemoryRealtimeBroker();
   const getTab = new GetTabUseCase(tabs);
   const openTab = new OpenTabUseCase(tabs);
@@ -65,10 +73,17 @@ async function build(active: ModuleKey[] = [ModuleKey.POS, ModuleKey.DIGITAL_MEN
     new ManageTabItemsUseCase(tabs, getTab, catalog, productCatalog, saleCatalog),
     new CheckoutTabUseCase(tabs, getTab),
     new DailySummaryUseCase(tabs),
+    cash,
     broker,
   );
+  // Caixas abertos do painel e dos dois terminais usados nos testes.
+  if (openCash) {
+    for (const workstationId of [null, "ws-caixa-1", "ws-caixa-2"]) {
+      await cash.open({ tenantId: "tenant-1", establishmentId: "est-tenant-1", workstationId }, { openingFloatCents: 0, openedById: "owner" });
+    }
+  }
   const stock = new StockMovementUseCase(products, new SaveProductUseCase(products));
-  return { service, tabs, broker, burger, water, rice, products, stock, intake: new IntakeOrderUseCase(tabs, openTab) };
+  return { service, tabs, broker, burger, water, rice, products, stock, intake: new IntakeOrderUseCase(tabs, openTab), cash, cashSessions, gateway, productCatalog };
 }
 
 describe("PosService", () => {
@@ -194,7 +209,7 @@ describe("PosService", () => {
       await service.close(cashier, tab.id);
 
       expect(closed).toHaveLength(1);
-      expect(closed[0].items).toEqual([{ productId: rice.id, menuItemId: null, quantity: 3 }]);
+      expect(closed[0].items).toEqual([{ productId: rice.id, menuItemId: null, quantity: 3, unitPriceCents: 2799 }]);
 
       // Handler do Estoque (idempotente se o evento chegar duas vezes).
       const context = { tenantId: "tenant-1", establishmentId: "est-tenant-1" };
@@ -286,6 +301,123 @@ describe("PosService", () => {
 
       const { payment: again } = await service.registerPayment(cashier, tab.id, { method: PaymentMethod.PIX, amountCents: 1000 });
       expect((await service.refundPayment(owner, tab.id, again.id)).tab.payments).toHaveLength(0);
+    });
+  });
+
+  describe("cash register (caixa) and daily billing", () => {
+    const caixa1: IRequester = { accountId: "op1", tenantId: "tenant-1", canManageEstablishment: false, workstationId: "ws-caixa-1" };
+
+    async function buildCash(active: ModuleKey[] = [ModuleKey.POS, ModuleKey.INVENTORY]) {
+      const ctx = await build(active, false);
+      const billing = new BillingUseCase(ctx.tabs, new InMemoryDailyClosingRepository(), ctx.cash, ctx.gateway, ctx.productCatalog);
+      const cashService = new CashService(ctx.service, ctx.gateway, ctx.cash, billing);
+      return { ...ctx, cashService };
+    }
+
+    async function sell(service: PosService, requester: IRequester, cents: number, method: PaymentMethod, receivedCents?: number) {
+      const { tab } = await service.open(requester, {});
+      await service.addItem(requester, tab.id, { name: "Item", unitPriceCents: cents, quantity: 1 });
+      await service.registerPayment(requester, tab.id, { method, amountCents: cents, receivedCents });
+      await service.close(requester, tab.id);
+      return tab;
+    }
+
+    it("payments need an open cash session and are tied to it", async () => {
+      const { service, cashService, tabs } = await buildCash();
+      const { tab } = await service.open(caixa1, {});
+      await service.addItem(caixa1, tab.id, { name: "Item", unitPriceCents: 1000, quantity: 1 });
+      await expect(service.registerPayment(caixa1, tab.id, { method: PaymentMethod.PIX, amountCents: 1000 })).rejects.toThrow(
+        "Abra o caixa",
+      );
+
+      const opened = await cashService.open(caixa1, { openingFloatCents: 10000 });
+      await expect(cashService.open(caixa1, { openingFloatCents: 0 })).rejects.toThrow(BadRequestError);
+      await service.registerPayment(caixa1, tab.id, { method: PaymentMethod.PIX, amountCents: 1000 });
+      expect((await tabs.getById(tab.id))!.payments[0].cashSessionId).toBe(opened.session.id);
+    });
+
+    it("supply, withdrawal with admin PIN and blind closing with difference", async () => {
+      const { service, cashService } = await buildCash();
+      await cashService.open(caixa1, { openingFloatCents: 10000 }); // R$ 100 de troco
+      await sell(service, caixa1, 2500, PaymentMethod.CASH, 5000); // troco de 25 sai do recebido
+      await sell(service, caixa1, 4000, PaymentMethod.CREDIT_CARD);
+      await cashService.supply(caixa1, { amountCents: 2000, reason: "Moedas" });
+
+      await expect(cashService.withdraw(caixa1, { amountCents: 5000 })).rejects.toThrow(ForbiddenError);
+      await expect(cashService.withdraw(caixa1, { amountCents: 999999, adminPin: "8080" })).rejects.toThrow("maior que o dinheiro");
+      const afterWithdrawal = await cashService.withdraw(caixa1, { amountCents: 5000, reason: "Cofre", adminPin: "8080" });
+      expect(afterWithdrawal.session.movements.find((m) => m.type === "WITHDRAWAL")?.authorizedById).toBe("owner");
+      // 100 + 25 + 20 − 50
+      expect(afterWithdrawal.expected.CASH).toBe(9500);
+      expect(afterWithdrawal.expected.CREDIT_CARD).toBe(4000);
+
+      await expect(cashService.close(caixa1, { counted: {} })).rejects.toThrow("dinheiro contado");
+      const closed = await cashService.close(caixa1, { counted: { CASH: 9300 }, notes: "Faltou troco" });
+      expect(closed.session.isOpen).toBe(false);
+      expect(closed.session.differenceCents).toBe(-200); // cartão não informado = conferido
+      expect(closed.session.counted?.CREDIT_CARD).toBe(4000);
+      await expect(cashService.supply(caixa1, { amountCents: 100 })).rejects.toThrow("fechado");
+    });
+
+    it("a terminal cannot close its cash while an open sale holds a payment of it", async () => {
+      const { service, cashService } = await buildCash();
+      await cashService.open(caixa1, { openingFloatCents: 0 });
+      const { tab } = await service.open(caixa1, {});
+      await service.addItem(caixa1, tab.id, { name: "Item", unitPriceCents: 3000, quantity: 1 });
+      await service.registerPayment(caixa1, tab.id, { method: PaymentMethod.CASH, amountCents: 1000 });
+      await expect(cashService.close(caixa1, { counted: { CASH: 1000 } })).rejects.toThrow("vendas abertas");
+    });
+
+    it("billing report: gross, discount, net, CMV, profit and the day closing", async () => {
+      const { service, cashService, rice, stock, products } = await buildCash();
+      await cashService.open(owner, { openingFloatCents: 0 });
+      // Custo médio do arroz: R$ 20,00
+      const product = (await products.getById(rice.id))!;
+      product.update({ costCents: 2000 });
+      await products.save(product);
+
+      const { tab } = await service.open(owner, {});
+      await service.addItem(owner, tab.id, { productId: rice.id, quantity: 2 });
+      await service.addItem(owner, tab.id, { name: "Sacola", unitPriceCents: 102, quantity: 1 });
+      await service.setDiscount(owner, tab.id, { type: DiscountType.AMOUNT, value: 100 });
+      await service.registerPayment(owner, tab.id, { method: PaymentMethod.PIX, amountCents: 2 * 2799 + 2 });
+      await service.close(owner, tab.id);
+      await stock.consumeForSale({ tenantId: "tenant-1", establishmentId: "est-tenant-1" }, tab.id, [
+        { productId: rice.id, quantity: 2, unitPriceCents: 2799 },
+      ]);
+
+      await expect(cashService.report(cashier)).rejects.toThrow(ForbiddenError);
+      const report = await cashService.report(owner);
+      expect(report).toMatchObject({
+        salesCount: 1,
+        grossCents: 5700,
+        discountCents: 100,
+        netCents: 5600,
+        costCents: 4000,
+        grossProfitCents: 1600,
+        untrackedRevenueCents: 102,
+      });
+      expect(report.byMethod.PIX).toBe(5600);
+      expect(report.topItems[0]).toMatchObject({ name: "Arroz 5kg", quantity: 2, revenueCents: 5598 });
+
+      const today = toBusinessDate();
+      await expect(cashService.closeDay(owner, today, (r) => r)).rejects.toThrow("caixas abertos");
+      await cashService.close(owner, { counted: { CASH: 0 } });
+      const closing = await cashService.closeDay(owner, today, (r) => ({ netCents: r.netCents }));
+      expect(closing.snapshot).toEqual({ netCents: 5600 });
+      expect(await cashService.closings(owner)).toHaveLength(1);
+      // Refazer sobrescreve o mesmo dia.
+      await cashService.closeDay(owner, today, (r) => ({ netCents: r.netCents }));
+      expect(await cashService.closings(owner)).toHaveLength(1);
+    });
+
+    it("without the Inventory module there is no CMV", async () => {
+      const { service, cashService } = await buildCash([ModuleKey.POS]);
+      await cashService.open(owner, { openingFloatCents: 0 });
+      await sell(service, owner, 1000, PaymentMethod.CASH);
+      const report = await cashService.report(owner);
+      expect(report.costCents).toBeNull();
+      expect(report.marginPercent).toBeNull();
     });
   });
 });

@@ -15,12 +15,13 @@ Objetivo: um restaurante consegue cadastrar seu cardápio e começar a tirar ped
 - [ ] Ficha técnica por item do cardápio.
 - [ ] Baixa automática de ingredientes a partir dos pedidos do PDV/Cardápio Digital. *(já existe a baixa de produtos vendidos no PDV — Estoque v1; falta a ficha técnica para ingredientes)*
 - [x] Alertas de estoque mínimo. *(filtro "abaixo do mínimo" no Estoque v1)*
-- [ ] Curva ABC para priorização de compras.
+- [x] Curva ABC para priorização de compras. *(Sprint 05, com sugestão de compra e produtos parados)*
+- [x] Compras com custo médio ponderado, fornecedores, kardex e inventário (contagem física). *(Sprint 05)*
 
 ## Fase 3 — Gestão Financeira
 
 - [ ] Contas a pagar/receber.
-- [ ] Fluxo de caixa diário.
+- [ ] Fluxo de caixa diário. *(o PDV já tem caixa por terminal e faturamento do dia com CMV e fechamento — Sprint 05)*
 - [ ] Conciliação de cartões.
 - [ ] DRE simplificado.
 

@@ -15,7 +15,7 @@ export async function handleTabClosed(event: TabClosed) {
   await container.resolve(StockMovementUseCase).consumeForSale(
     { tenantId: event.tenantId, establishmentId: event.establishmentId },
     event.tabId,
-    products.map((item) => ({ productId: item.productId!, quantity: item.quantity })),
+    products.map((item) => ({ productId: item.productId!, quantity: item.quantity, unitPriceCents: item.unitPriceCents })),
   );
 }
 

@@ -36,7 +36,8 @@ por qualquer módulo de negócio, modelado como os PDVs de mercado (Square/Toast
 - **Vários terminais:** módulos podem isolar dados por estação usando `IRequester.workstationId` (vem do claim
   `wsid`; null no painel). O PDV faz isso: cada venda é do terminal que a abriu.
 - **PIN de administrador:** o dono também pode ter PIN (mesmo espaço de PINs dos operadores), que não abre sessão
-  em estação e serve para autorizar ações sensíveis no terminal (`CoreGateway.verifyAdminPin`), ex. cancelar venda.
+  em estação e serve para autorizar ações sensíveis no terminal (`CoreGateway.verifyAdminPin`), ex. cancelar venda,
+  estornar pagamento e sangria (`pos/services/authorize-sensitive.ts`).
 
 ## Arquitetura
 
@@ -67,8 +68,11 @@ Módulos existentes:
 - `src/modules/core` — auth, Tenant, Establishment, EnabledModule, estações e operadores (bounded context "Core").
 - `src/modules/digital-menu` — cardápio, mesas/QR Code, pedidos da mesa e kanban da cozinha.
 - `src/modules/pos` — PDV: vendas (entidade `Tab`; "comanda" num restaurante), itens, desconto, pagamentos,
-  resumo do dia.
-- `src/modules/inventory` — Estoque: produtos (SKU/código de barras), movimentações e saldo.
+  caixa por terminal (`CashSession`: fundo de troco, suprimento, sangria, fechamento às cegas — todo pagamento
+  exige caixa aberto) e faturamento do dia com CMV e "fechar o dia" (`DailyClosing`).
+- `src/modules/inventory` — Estoque: produtos (SKU/código de barras, marca, fornecedor), fornecedores, compras
+  com custo médio ponderado, perdas/consumo interno, kardex, inventário (contagem) e relatórios (posição
+  valorizada, ABC, reposição, parados).
 
 **O ERP é agnóstico de segmento:** o tipo de negócio é a combinação de módulos ativos (PDV + Estoque = mercado;
 PDV + Estoque + Cardápio Digital = restaurante...). Nada no código nem nos textos deve assumir restaurante. O PDV,
@@ -79,7 +83,8 @@ Módulos são isolados — comunicação só via contratos explícitos (`<modulo
 acessando o domínio um do outro. Contratos atuais: `core/contracts` (`CoreGateway`, `toRequester`),
 `digital-menu/contracts/menu-catalog-gateway`, `inventory/contracts/product-catalog-gateway`. Eventos de
 integração: `OrderPlaced` (pedido da mesa → venda da mesa no PDV) e `TabClosed` (venda finalizada → baixa no
-Estoque); os handlers são registrados em `src/infra/http/main.ts`.
+Estoque com o custo médio do momento, que vira o CMV do faturamento via `ProductCatalogGateway.costOfSales`);
+os handlers são registrados em `src/infra/http/main.ts`.
 
 **Padrões que valem a pena conhecer antes de mexer:**
 - Autorização por role é feita na camada de **service**, não em middleware: `requester.role.hasPermission(AccountRole.SUPER_ADMIN)` → `throw new ForbiddenError(...)`. Não existe guard de rota por role — `authenticate` (`src/infra/http/middlewares/authenticate.ts`) só verifica o JWT e popula `req.account`.
@@ -110,9 +115,8 @@ completos. Resumo:
 - Sprints concluídas guardam nos arquivos de task o que foi de fato feito, incluindo decisões tomadas no
   caminho e cortes de escopo explícitos — leia a task antes de assumir que algo não existe.
 
-Status atual: Sprints **00 (Fundação)**, **01 (Core)**, **02 (Cardápio Digital)** e **03 (PDV)** concluídas, mais
-uma primeira versão do **Estoque** (antecipada da Fase 2 para o PDV funcionar em negócios sem cardápio) e parte
-da **Sprint 04** (consultores, estações e operadores). Ver [`sprints/README.md`](./sprints/README.md) pra tabela
+Status atual: Sprints **00 (Fundação)**, **01 (Core)**, **02 (Cardápio Digital)**, **03 (PDV)** e **05 (Estoque
+profissional + caixa e faturamento do PDV)** concluídas, e parte da **Sprint 04** (consultores, estações e operadores). Ver [`sprints/README.md`](./sprints/README.md) pra tabela
 de status atualizada.
 
 ## Testes

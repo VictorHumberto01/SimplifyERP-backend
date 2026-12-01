@@ -97,7 +97,8 @@ export class OperatorService {
     const { account } = await this.createAccountUseCase.execute({
       name: data.name,
       email: `operador-${randomUUID()}@terminal.invalid`,
-      password: randomBytes(24).toString("base64url"),
+      // Senha aleatória que ninguém usa (operador entra por PIN); o sufixo garante a regra de senha.
+      password: `${randomBytes(24).toString("base64url")}Aa1`,
       role: AccountRole.OPERATOR,
       tenantId,
       mustChangePassword: false,

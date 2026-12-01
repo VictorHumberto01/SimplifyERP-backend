@@ -59,6 +59,7 @@ function toDomain(record: TabRecord): Tab {
             received: payment.receivedCents != null ? Money.fromCents(payment.receivedCents) : null,
             change: Money.fromCents(payment.changeCents),
             createdById: payment.createdById,
+            cashSessionId: payment.cashSessionId,
             createdAt: payment.createdAt,
           },
           payment.id,
@@ -157,6 +158,7 @@ export class PrismaTabRepository implements ITabRepository {
       receivedCents: payment.received?.cents ?? null,
       changeCents: payment.change.cents,
       createdById: payment.createdById,
+      cashSessionId: payment.cashSessionId,
       createdAt: payment.createdAt,
     }));
 
