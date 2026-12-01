@@ -269,4 +269,23 @@ describe("PosService", () => {
       ]);
     });
   });
+
+  describe("refund (estorno)", () => {
+    it("operators refund only with the admin PIN; the admin refunds directly", async () => {
+      const { service } = await build();
+      const { tab } = await service.open(cashier, {});
+      await service.addItem(cashier, tab.id, { name: "Item", unitPriceCents: 1000, quantity: 1 });
+      const { payment } = await service.registerPayment(cashier, tab.id, { method: PaymentMethod.CASH, amountCents: 1000 });
+
+      await expect(service.refundPayment(cashier, tab.id, payment.id)).rejects.toThrow(ForbiddenError);
+      await expect(service.refundPayment(cashier, tab.id, payment.id, { adminPin: "1111" })).rejects.toThrow(ForbiddenError);
+      expect((await service.get(cashier, tab.id)).tab.paidCents).toBe(1000);
+
+      const { tab: refunded } = await service.refundPayment(cashier, tab.id, payment.id, { adminPin: "8080" });
+      expect(refunded.paidCents).toBe(0);
+
+      const { payment: again } = await service.registerPayment(cashier, tab.id, { method: PaymentMethod.PIX, amountCents: 1000 });
+      expect((await service.refundPayment(owner, tab.id, again.id)).tab.payments).toHaveLength(0);
+    });
+  });
 });

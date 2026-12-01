@@ -40,6 +40,11 @@ export interface IRegisterPaymentDto {
   receivedCents?: number | null;
 }
 
+export interface IRefundPaymentDto {
+  /** PIN do administrador — exigido quando quem estorna não é o admin (ex.: operador no terminal). */
+  adminPin?: string | null;
+}
+
 export interface ICancelTabDto {
   reason: string;
   /** PIN do administrador — exigido quando quem cancela não é o admin (ex.: operador no terminal). */

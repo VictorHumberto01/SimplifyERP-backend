@@ -10,15 +10,15 @@ import { PosValidation as V } from "@/modules/pos/http/validations/pos-validatio
 
 const guard = [authenticate, requireModule(ModuleKey.POS)];
 
-// Cancelamento aceita PIN de administrador: limita tentativas por conta para não virar força bruta.
-const cancelRateLimit = {
+// Cancelamento e estorno aceitam PIN de administrador: limita tentativas por conta para não virar força bruta.
+const adminPinRateLimit = {
   rateLimit: {
     max: 10,
     timeWindow: "5 minutes",
     keyGenerator: (req: FastifyRequest) => `${req.ip}:${req.headers.authorization ?? ""}`,
     errorResponseBuilder: (_req: FastifyRequest, context: { statusCode: number }) => ({
       statusCode: context.statusCode,
-      message: "Muitas tentativas de cancelamento. Aguarde alguns minutos.",
+      message: "Muitas tentativas com PIN de administrador. Aguarde alguns minutos.",
     }),
   },
 };
@@ -34,15 +34,15 @@ async function posRoutes(app: FastifyInstance) {
   app.delete("/tabs/:tabId/items/:itemId", { preHandler: [...guard, httpValidate(V.itemParam())] }, c.removeItem.bind(c));
   app.put("/tabs/:tabId/discount", { preHandler: [...guard, httpValidate(V.setDiscount())] }, c.setDiscount.bind(c));
   app.post("/tabs/:tabId/payments", { preHandler: [...guard, httpValidate(V.registerPayment())] }, c.registerPayment.bind(c));
-  app.delete(
-    "/tabs/:tabId/payments/:paymentId",
-    { preHandler: [...guard, httpValidate(V.paymentParam())] },
-    c.removePayment.bind(c),
+  app.post(
+    "/tabs/:tabId/payments/:paymentId/refund",
+    { config: adminPinRateLimit, preHandler: [...guard, httpValidate(V.refundPayment())] },
+    c.refundPayment.bind(c),
   );
   app.post("/tabs/:tabId/close", { preHandler: [...guard, httpValidate(V.tabParam())] }, c.close.bind(c));
   app.post(
     "/tabs/:tabId/cancel",
-    { config: cancelRateLimit, preHandler: [...guard, httpValidate(V.cancelTab())] },
+    { config: adminPinRateLimit, preHandler: [...guard, httpValidate(V.cancelTab())] },
     c.cancel.bind(c),
   );
   app.get("/catalog", { preHandler: guard }, c.catalog.bind(c));

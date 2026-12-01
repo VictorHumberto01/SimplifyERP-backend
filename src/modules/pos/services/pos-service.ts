@@ -10,6 +10,7 @@ import {
   ICancelTabDto,
   IOpenTabDto,
   IPosContext,
+  IRefundPaymentDto,
   IRegisterPaymentDto,
   ISetDiscountDto,
 } from "../dtos/pos.dto";
@@ -105,7 +106,24 @@ export class PosService {
     return this.mutate(this.checkout.registerPayment(await this.resolve(requester), tabId, data, requester.accountId));
   }
 
-  async removePayment(requester: IRequester, tabId: string, paymentId: string) {
+  /**
+   * Autorização de supervisor para ações sensíveis do caixa (cancelar venda,
+   * estornar pagamento): o admin logado no painel passa direto; nos terminais é
+   * preciso o PIN do administrador. Devolve quem autorizou.
+   */
+  private async authorizeSensitive(requester: IRequester, adminPin: string | null | undefined, action: string) {
+    if (requester.canManageEstablishment) return requester.accountId;
+    if (!adminPin || !requester.tenantId) {
+      throw new ForbiddenError(`${action} precisa ser autorizado com o PIN do administrador.`);
+    }
+    const admin = await this.coreGateway.verifyAdminPin(requester.tenantId, adminPin);
+    if (!admin) throw new ForbiddenError("PIN de administrador inválido.");
+    return admin.accountId;
+  }
+
+  /** Estorno de pagamento: só com autorização do admin (é por onde some dinheiro do caixa). */
+  async refundPayment(requester: IRequester, tabId: string, paymentId: string, data: IRefundPaymentDto = {}) {
+    await this.authorizeSensitive(requester, data.adminPin, "O estorno");
     return this.mutate(this.checkout.removePayment(await this.resolve(requester), tabId, paymentId));
   }
 
@@ -119,15 +137,7 @@ export class PosService {
    * de supervisor), e o cancelamento fica registrado em nome de quem autorizou.
    */
   async cancel(requester: IRequester, tabId: string, data: ICancelTabDto) {
-    let authorizedBy = requester.accountId;
-    if (!requester.canManageEstablishment) {
-      if (!data.adminPin || !requester.tenantId) {
-        throw new ForbiddenError("O cancelamento precisa ser autorizado com o PIN do administrador.");
-      }
-      const admin = await this.coreGateway.verifyAdminPin(requester.tenantId, data.adminPin);
-      if (!admin) throw new ForbiddenError("PIN de administrador inválido.");
-      authorizedBy = admin.accountId;
-    }
+    const authorizedBy = await this.authorizeSensitive(requester, data.adminPin, "O cancelamento");
     return this.mutate(this.checkout.cancel(await this.resolve(requester), tabId, data.reason, authorizedBy));
   }
 

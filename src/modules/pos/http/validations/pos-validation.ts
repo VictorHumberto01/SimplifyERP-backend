@@ -68,8 +68,11 @@ export class PosValidation {
     });
   }
 
-  static paymentParam() {
-    return object({ params: object({ tabId: uuid("Comanda"), paymentId: uuid("Pagamento") }) });
+  static refundPayment() {
+    return object({
+      params: object({ tabId: uuid("Venda"), paymentId: uuid("Pagamento") }),
+      body: object({ adminPin: string().trim().max(8).nullable() }).noUnknown(true).default({}),
+    });
   }
 
   static cancelTab() {

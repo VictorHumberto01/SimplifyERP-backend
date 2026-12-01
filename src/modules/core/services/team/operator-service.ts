@@ -64,6 +64,13 @@ export class OperatorService {
     return pinHash;
   }
 
+  private async assertWorkstationsExist(tenantId: string, workstationIds: string[]) {
+    const workstations = await this.workstationRepository.listByTenantId(tenantId);
+    if (workstationIds.some((id) => !workstations.some((w) => w.id === id))) {
+      throw new BadRequestError("Estação de trabalho inválida.");
+    }
+  }
+
   /** Sincroniza em quais estações o operador pode entrar. */
   private async syncWorkstations(tenantId: string, accountId: string, workstationIds: string[]) {
     const workstations = await this.workstationRepository.listByTenantId(tenantId);
@@ -84,6 +91,9 @@ export class OperatorService {
     const tenantId = requireOwnerTenant(requester);
     const pinHash = await this.pinHashFor(tenantId, data.pin);
 
+    // Valida as estações antes de criar a conta, e cria a conta já com o PIN:
+    // uma falha no meio nunca deixa um operador "órfão" sem PIN.
+    await this.assertWorkstationsExist(tenantId, data.workstationIds);
     const { account } = await this.createAccountUseCase.execute({
       name: data.name,
       email: `operador-${randomUUID()}@terminal.invalid`,
@@ -91,9 +101,8 @@ export class OperatorService {
       role: AccountRole.OPERATOR,
       tenantId,
       mustChangePassword: false,
+      pinHash,
     });
-    account.setPinHash(pinHash);
-    await this.accountRepository.save(account);
     await this.syncWorkstations(tenantId, account.id, data.workstationIds);
 
     return { account };
@@ -121,6 +130,7 @@ export class OperatorService {
     const account = await this.getOperator(tenantId, accountId);
 
     await this.syncWorkstations(tenantId, account.id, []);
+    account.clearPin(); // o PIN volta a ficar disponível para outro operador
     account.softDelete();
     await this.accountRepository.save(account);
     await this.revokeAllSessionsUseCase.execute(account.id);

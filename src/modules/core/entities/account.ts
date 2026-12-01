@@ -78,6 +78,12 @@ export class Account extends BaseEntity<IAccountProps> {
     this.touch();
   }
 
+  /** Libera o PIN (ex.: operador removido) para poder ser usado por outra pessoa. */
+  clearPin() {
+    this.props.pinHash = null;
+    this.touch();
+  }
+
   forcePasswordChange() {
     this.props.mustChangePassword = true;
     this.touch();

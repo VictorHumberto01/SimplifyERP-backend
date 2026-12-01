@@ -247,4 +247,20 @@ describe("Workstations, operators and terminal", () => {
       await expect(new AdminPinService(accounts).set(operator, "1234")).rejects.toThrow(ForbiddenError);
     });
   });
+
+  describe("operator lifecycle safety", () => {
+    it("removing an operator frees the PIN for someone else", async () => {
+      const { account } = await operatorService.create(owner(), { name: "Ana", pin: "4321", workstationIds: [] });
+      await operatorService.remove(owner(), account.id);
+      expect(account.pinHash).toBeNull();
+      await expect(operatorService.create(owner(), { name: "Bia", pin: "4321", workstationIds: [] })).resolves.toBeDefined();
+    });
+
+    it("an invalid station is rejected before creating the account (no orphan operator)", async () => {
+      await expect(
+        operatorService.create(owner(), { name: "Ana", pin: "4321", workstationIds: ["00000000-0000-0000-0000-000000000000"] }),
+      ).rejects.toThrow(BadRequestError);
+      expect(accounts.items.filter((a) => a.name === "Ana")).toHaveLength(0);
+    });
+  });
 });

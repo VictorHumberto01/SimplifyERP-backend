@@ -5,6 +5,7 @@ import {
   IAddTabItemDto,
   ICancelTabDto,
   IOpenTabDto,
+  IRefundPaymentDto,
   IRegisterPaymentDto,
   ISetDiscountDto,
 } from "@/modules/pos/dtos/pos.dto";
@@ -73,8 +74,13 @@ export class PosController {
     return reply.status(201).send({ tab: TabPresenter.toHttp(tab), changeCents: payment.change.cents });
   }
 
-  async removePayment(req: FastifyRequest<PaymentParams>, reply: FastifyReply) {
-    const { tab } = await service().removePayment(toRequester(req.account, req.workstationId), req.params.tabId, req.params.paymentId);
+  async refundPayment(req: FastifyRequest<PaymentParams & { Body: IRefundPaymentDto }>, reply: FastifyReply) {
+    const { tab } = await service().refundPayment(
+      toRequester(req.account, req.workstationId),
+      req.params.tabId,
+      req.params.paymentId,
+      req.body ?? {},
+    );
     return tabReply(reply, tab);
   }
 
