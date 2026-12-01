@@ -33,6 +33,10 @@ por qualquer módulo de negócio, modelado como os PDVs de mercado (Square/Toast
 - **PIN:** `POST /v1/terminal/session` com o token do dispositivo + PIN (HMAC, único por tenant) abre uma sessão
   normal cujo JWT carrega o claim `wsid` (a estação). `requireModule` exige, para operadores, estação ainda
   pareada, operador autorizado nela e módulo carregado por ela.
+- **Vários terminais:** módulos podem isolar dados por estação usando `IRequester.workstationId` (vem do claim
+  `wsid`; null no painel). O PDV faz isso: cada venda é do terminal que a abriu.
+- **PIN de administrador:** o dono também pode ter PIN (mesmo espaço de PINs dos operadores), que não abre sessão
+  em estação e serve para autorizar ações sensíveis no terminal (`CoreGateway.verifyAdminPin`), ex. cancelar venda.
 
 ## Arquitetura
 

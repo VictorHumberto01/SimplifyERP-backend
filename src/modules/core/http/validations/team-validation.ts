@@ -32,6 +32,10 @@ export class TeamValidation {
     });
   }
 
+  public static adminPin() {
+    return object({ body: object({ pin: pinField.required("Informe o PIN") }).noUnknown(true) });
+  }
+
   public static operatorParam() {
     return object({ params: object({ accountId: string().uuid("ID inválido").required() }) });
   }

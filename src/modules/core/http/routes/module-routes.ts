@@ -25,6 +25,10 @@ export async function moduleRoutes(app: FastifyInstance) {
     preHandler: [authenticate, httpValidate(TeamValidation.createOperator())],
   }, teamController.createOperator.bind(teamController));
 
+  app.put("/team/admin-pin", {
+    preHandler: [authenticate, httpValidate(TeamValidation.adminPin())],
+  }, teamController.setAdminPin.bind(teamController));
+
   app.patch("/team/operators/:accountId", {
     preHandler: [authenticate, httpValidate(TeamValidation.updateOperator())],
   }, teamController.updateOperator.bind(teamController));

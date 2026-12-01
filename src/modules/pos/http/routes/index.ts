@@ -1,4 +1,4 @@
-import { FastifyInstance } from "fastify";
+import { FastifyInstance, FastifyRequest } from "fastify";
 import { container } from "tsyringe";
 import { ModuleKey } from "@prisma/client";
 import { IRoute } from "@/core/types/route";
@@ -9,6 +9,19 @@ import { PosController } from "@/modules/pos/http/controllers/pos-controller";
 import { PosValidation as V } from "@/modules/pos/http/validations/pos-validation";
 
 const guard = [authenticate, requireModule(ModuleKey.POS)];
+
+// Cancelamento aceita PIN de administrador: limita tentativas por conta para não virar força bruta.
+const cancelRateLimit = {
+  rateLimit: {
+    max: 10,
+    timeWindow: "5 minutes",
+    keyGenerator: (req: FastifyRequest) => `${req.ip}:${req.headers.authorization ?? ""}`,
+    errorResponseBuilder: (_req: FastifyRequest, context: { statusCode: number }) => ({
+      statusCode: context.statusCode,
+      message: "Muitas tentativas de cancelamento. Aguarde alguns minutos.",
+    }),
+  },
+};
 
 async function posRoutes(app: FastifyInstance) {
   const c = container.resolve(PosController);
@@ -27,7 +40,11 @@ async function posRoutes(app: FastifyInstance) {
     c.removePayment.bind(c),
   );
   app.post("/tabs/:tabId/close", { preHandler: [...guard, httpValidate(V.tabParam())] }, c.close.bind(c));
-  app.post("/tabs/:tabId/cancel", { preHandler: [...guard, httpValidate(V.cancelTab())] }, c.cancel.bind(c));
+  app.post(
+    "/tabs/:tabId/cancel",
+    { config: cancelRateLimit, preHandler: [...guard, httpValidate(V.cancelTab())] },
+    c.cancel.bind(c),
+  );
   app.get("/catalog", { preHandler: guard }, c.catalog.bind(c));
   app.get("/summary", { preHandler: guard }, c.summary.bind(c));
   app.get("/stream", { preHandler: guard }, c.stream.bind(c));

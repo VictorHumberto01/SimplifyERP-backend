@@ -39,9 +39,9 @@ import { PublicMenuService } from "./public-menu-service";
 import { TableService } from "./table-service";
 import { container } from "tsyringe";
 
-const owner: IRequester = { accountId: "owner", tenantId: "tenant-1", canManageEstablishment: true };
-const operator: IRequester = { accountId: "op", tenantId: "tenant-1", canManageEstablishment: false };
-const otherOwner: IRequester = { accountId: "o2", tenantId: "tenant-2", canManageEstablishment: true };
+const owner: IRequester = { accountId: "owner", tenantId: "tenant-1", canManageEstablishment: true, workstationId: null };
+const operator: IRequester = { accountId: "op", tenantId: "tenant-1", canManageEstablishment: false, workstationId: null };
+const otherOwner: IRequester = { accountId: "o2", tenantId: "tenant-2", canManageEstablishment: true, workstationId: null };
 
 function build(moduleEnabled = { value: true }) {
   const gateway = {

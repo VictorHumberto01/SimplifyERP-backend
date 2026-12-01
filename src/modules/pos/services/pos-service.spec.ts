@@ -27,14 +27,16 @@ import { ManageTabItemsUseCase } from "../use-cases/manage-tab-items.use-case";
 import { OpenTabUseCase } from "../use-cases/open-tab.use-case";
 import { posChannel, PosService } from "./pos-service";
 
-const owner: IRequester = { accountId: "owner", tenantId: "tenant-1", canManageEstablishment: true };
-const cashier: IRequester = { accountId: "cashier", tenantId: "tenant-1", canManageEstablishment: false };
-const otherTenant: IRequester = { accountId: "x", tenantId: "tenant-2", canManageEstablishment: true };
+const owner: IRequester = { accountId: "owner", tenantId: "tenant-1", canManageEstablishment: true, workstationId: null };
+const cashier: IRequester = { accountId: "cashier", tenantId: "tenant-1", canManageEstablishment: false, workstationId: null };
+const otherTenant: IRequester = { accountId: "x", tenantId: "tenant-2", canManageEstablishment: true, workstationId: null };
 
 async function build(active: ModuleKey[] = [ModuleKey.POS, ModuleKey.DIGITAL_MENU]) {
   const gateway = {
     getPrimaryEstablishment: async (tenantId: string) => ({ id: `est-${tenantId}`, tenantId, name: "Casa" }),
     isModuleEnabled: async (_t: string, module: ModuleKey) => active.includes(module),
+    listWorkstationNames: async () => ({}),
+    verifyAdminPin: async (_t: string, pin: string) => (pin === "8080" ? { accountId: "owner", name: "Dona" } : null),
   } as unknown as CoreGateway;
 
   const menus = new InMemoryMenuRepository();
@@ -118,12 +120,19 @@ describe("PosService", () => {
     expect((await service.catalog(cashier)).items.map((i) => i.name)).toEqual(["X-Burger"]);
   });
 
-  it("only the owner cancels tabs; other tenants cannot see them", async () => {
+  it("cancel: the admin cancels directly; an operator needs the admin PIN; other tenants cannot see it", async () => {
     const { service } = await build();
     const { tab } = await service.open(cashier, {});
     await expect(service.cancel(cashier, tab.id, { reason: "teste" })).rejects.toThrow(ForbiddenError);
+    await expect(service.cancel(cashier, tab.id, { reason: "teste", adminPin: "1111" })).rejects.toThrow(ForbiddenError);
     await expect(service.get(otherTenant, tab.id)).rejects.toThrow(ResourceNotFoundError);
-    expect((await service.cancel(owner, tab.id, { reason: "aberta por engano" })).tab.status).toBe("CANCELED");
+
+    const { tab: canceled } = await service.cancel(cashier, tab.id, { reason: "cliente desistiu", adminPin: "8080" });
+    expect(canceled.status).toBe("CANCELED");
+    expect(canceled.closedById).toBe("owner"); // registrado em nome de quem autorizou
+
+    const { tab: other } = await service.open(owner, {});
+    expect((await service.cancel(owner, other.id, { reason: "aberta por engano" })).tab.status).toBe("CANCELED");
   });
 
   it("orders from the digital menu land on the table's open tab, without duplicates", async () => {
@@ -199,6 +208,65 @@ describe("PosService", () => {
       const { items, sources } = await service.catalog(cashier);
       expect(sources).toEqual({ inventory: true, menu: true });
       expect(items.map((i) => i.source).sort()).toEqual(["INVENTORY", "MENU"]);
+    });
+  });
+
+  describe("multiple POS terminals", () => {
+    const caixa1: IRequester = { accountId: "op1", tenantId: "tenant-1", canManageEstablishment: false, workstationId: "ws-caixa-1" };
+    const caixa2: IRequester = { accountId: "op2", tenantId: "tenant-1", canManageEstablishment: false, workstationId: "ws-caixa-2" };
+
+    it("each terminal only sees and touches its own sales; the dashboard sees all", async () => {
+      const { service } = await build();
+      const { tab: sale1 } = await service.open(caixa1, { label: "Cliente A" });
+      const { tab: sale2 } = await service.open(caixa2, { label: "Cliente B" });
+
+      expect((await service.listOpen(caixa1)).tabs.map((t) => t.label)).toEqual(["Cliente A"]);
+      expect((await service.listOpen(caixa2)).tabs.map((t) => t.label)).toEqual(["Cliente B"]);
+      expect((await service.listOpen(owner)).tabs).toHaveLength(2);
+
+      await expect(service.get(caixa2, sale1.id)).rejects.toThrow(ResourceNotFoundError);
+      await expect(service.addItem(caixa2, sale1.id, { name: "X", unitPriceCents: 100, quantity: 1 })).rejects.toThrow(
+        ResourceNotFoundError,
+      );
+      expect((await service.get(owner, sale2.id)).tab.workstationId).toBe("ws-caixa-2");
+    });
+
+    it("table sales are shared until a terminal takes the payment, then belong to it", async () => {
+      const { service, intake, burger } = await build();
+      const context = { tenantId: "tenant-1", establishmentId: "est-tenant-1", workstationId: null };
+      const { tab } = await intake.execute(context, {
+        orderId: "o1",
+        dailyNumber: 1,
+        tableId: "t4",
+        tableLabel: "Mesa 4",
+        items: [{ menuItemId: burger.id, name: "X-Burger", unitPriceCents: 3290, quantity: 1, notes: null }],
+      });
+
+      expect((await service.listOpen(caixa1)).tabs.map((t) => t.id)).toContain(tab.id);
+      expect((await service.listOpen(caixa2)).tabs.map((t) => t.id)).toContain(tab.id);
+
+      await service.registerPayment(caixa1, tab.id, { method: PaymentMethod.PIX, amountCents: 1000 });
+      expect((await service.listOpen(caixa2)).tabs.map((t) => t.id)).not.toContain(tab.id);
+      await expect(service.close(caixa2, tab.id)).rejects.toThrow(ResourceNotFoundError);
+    });
+
+    it("the daily summary is per terminal on the terminal and broken down by terminal on the dashboard", async () => {
+      const { service } = await build();
+      for (const [requester, cents] of [[caixa1, 1000], [caixa1, 500], [caixa2, 2000]] as const) {
+        const { tab } = await service.open(requester, {});
+        await service.addItem(requester, tab.id, { name: "Item", unitPriceCents: cents, quantity: 1 });
+        await service.registerPayment(requester, tab.id, { method: PaymentMethod.CASH, amountCents: cents });
+        await service.close(requester, tab.id);
+      }
+
+      expect((await service.summary(caixa1)).totalCents).toBe(1500);
+      expect((await service.summary(caixa2)).totalCents).toBe(2000);
+      const all = await service.summary(owner);
+      expect(all.totalCents).toBe(3500);
+      expect(all.byWorkstation).toEqual([
+        { workstationId: "ws-caixa-2", closedCount: 1, totalCents: 2000 },
+        { workstationId: "ws-caixa-1", closedCount: 2, totalCents: 1500 },
+      ]);
     });
   });
 });

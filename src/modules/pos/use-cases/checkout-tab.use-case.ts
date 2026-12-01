@@ -27,6 +27,7 @@ export class CheckoutTabUseCase {
 
   async registerPayment(context: IPosContext, tabId: string, data: IRegisterPaymentDto, createdById: string) {
     const { tab } = await this.getTab.execute(context, tabId);
+    tab.claimBy(context.workstationId);
     const payment = tab.registerPayment({ ...data, createdById });
     await this.persist(tab.id, () => this.tabRepository.save(tab));
     return { tab, payment };
@@ -41,6 +42,7 @@ export class CheckoutTabUseCase {
 
   async close(context: IPosContext, tabId: string, closedById: string) {
     const { tab } = await this.getTab.execute(context, tabId);
+    tab.claimBy(context.workstationId);
     tab.close(closedById);
     await this.persist(tab.id, () => this.tabRepository.save(tab));
     return { tab };

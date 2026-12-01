@@ -7,6 +7,7 @@ import { AccountRole } from "../entities/value-objects/role";
 import { InMemoryEnabledModuleRepository } from "../tests/in-memory-enabled-module-repository";
 import { InMemoryEstablishmentRepository } from "../tests/in-memory-establishment-repository";
 import { InMemoryWorkstationRepository } from "../tests/in-memory-workstation-repository";
+import { InMemoryAccountRepository } from "../tests/in-memory-account-repository";
 import { CoreGateway } from "./core-gateway";
 
 describe("CoreGateway", () => {
@@ -19,7 +20,7 @@ describe("CoreGateway", () => {
     modules = new InMemoryEnabledModuleRepository();
     establishments = new InMemoryEstablishmentRepository();
     workstations = new InMemoryWorkstationRepository();
-    sut = new CoreGateway(modules, establishments, workstations);
+    sut = new CoreGateway(modules, establishments, workstations, new InMemoryAccountRepository());
   });
 
   it("treats CORE as always enabled", async () => {

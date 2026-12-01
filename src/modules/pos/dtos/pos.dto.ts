@@ -4,6 +4,11 @@ import { PaymentMethod } from "../entities/tab-payment";
 export interface IPosContext {
   tenantId: string;
   establishmentId: string;
+  /**
+   * Terminal de PDV de onde vem a operação. Cada terminal só enxerga as próprias
+   * vendas (e as compartilhadas). Null = painel do dono, que enxerga todas.
+   */
+  workstationId: string | null;
 }
 
 export interface IOpenTabDto {
@@ -37,4 +42,6 @@ export interface IRegisterPaymentDto {
 
 export interface ICancelTabDto {
   reason: string;
+  /** PIN do administrador — exigido quando quem cancela não é o admin (ex.: operador no terminal). */
+  adminPin?: string | null;
 }

@@ -19,6 +19,8 @@ export interface ITabProps {
   number: number;
   label: string;
   tableId: string | null;
+  /** Terminal dono da venda; null = compartilhada (ex.: venda da mesa ainda não assumida). */
+  workstationId: string | null;
   status: TabStatus;
   discount: Discount | null;
   items: TabItem[];
@@ -72,6 +74,7 @@ export class Tab extends BaseEntity<ITabProps> {
   get number() { return this.props.number; }
   get label() { return this.props.label; }
   get tableId() { return this.props.tableId; }
+  get workstationId() { return this.props.workstationId; }
   get status() { return this.props.status; }
   get discount() { return this.props.discount; }
   get items() { return [...this.props.items]; }
@@ -107,6 +110,22 @@ export class Tab extends BaseEntity<ITabProps> {
 
   private touch() {
     this.props.updatedAt = new Date();
+  }
+
+  /**
+   * Um terminal vê as próprias vendas e as compartilhadas; o painel (sem
+   * terminal) vê todas.
+   */
+  isVisibleTo(workstationId: string | null) {
+    return workstationId === null || this.props.workstationId === null || this.props.workstationId === workstationId;
+  }
+
+  /** O caixa que recebe/finaliza uma venda compartilhada passa a ser o dono dela. */
+  claimBy(workstationId: string | null) {
+    if (workstationId && this.props.workstationId === null) {
+      this.props.workstationId = workstationId;
+      this.touch();
+    }
   }
 
   private assertOpen() {
@@ -282,6 +301,7 @@ export class Tab extends BaseEntity<ITabProps> {
     number: number;
     label?: string | null;
     tableId?: string | null;
+    workstationId?: string | null;
     openedById?: string | null;
   }): Tab {
     return new Tab({
@@ -291,6 +311,7 @@ export class Tab extends BaseEntity<ITabProps> {
       number: props.number,
       label: requireLabel(props.label?.trim() || `Venda ${props.number}`),
       tableId: props.tableId ?? null,
+      workstationId: props.workstationId ?? null,
       status: TabStatus.OPEN,
       discount: null,
       items: [],

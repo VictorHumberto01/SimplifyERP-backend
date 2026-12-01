@@ -75,7 +75,10 @@ export class PosValidation {
   static cancelTab() {
     return object({
       params: object({ tabId: uuid("Comanda") }),
-      body: object({ reason: string().trim().min(3, "Informe o motivo").max(200).required("Informe o motivo") }).noUnknown(true),
+      body: object({
+        reason: string().trim().min(3, "Informe o motivo").max(200).required("Informe o motivo"),
+        adminPin: string().trim().max(8).nullable(),
+      }).noUnknown(true),
     });
   }
 }

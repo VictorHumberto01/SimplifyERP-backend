@@ -7,6 +7,7 @@ export class TabPresenter {
       number: tab.number,
       label: tab.label,
       tableId: tab.tableId,
+      workstationId: tab.workstationId,
       status: tab.status,
       fromDigitalMenu: tab.items.some((item) => item.source === "DIGITAL_MENU"),
       items: tab.items.map((item) => ({

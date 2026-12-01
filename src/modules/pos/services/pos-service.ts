@@ -47,7 +47,12 @@ export class PosService {
     if (!requester.tenantId) throw new BadRequestError("Esta conta não está associada a um estabelecimento.");
     const establishment = await this.coreGateway.getPrimaryEstablishment(requester.tenantId);
     if (!establishment) throw new ResourceNotFoundError("Estabelecimento não encontrado.");
-    return { tenantId: requester.tenantId, establishmentId: establishment.id };
+    return { tenantId: requester.tenantId, establishmentId: establishment.id, workstationId: requester.workstationId };
+  }
+
+  /** Nomes dos terminais, para o painel mostrar de qual caixa é cada venda. */
+  async workstationNames(requester: IRequester) {
+    return requester.tenantId ? this.coreGateway.listWorkstationNames(requester.tenantId) : {};
   }
 
   /** Avisa as telas do PDV; falha de realtime nunca derruba a operação de caixa. */
@@ -63,7 +68,8 @@ export class PosService {
 
   async listOpen(requester: IRequester) {
     const context = await this.resolve(requester);
-    return { tabs: await this.tabRepository.listOpen(context.establishmentId) };
+    const tabs = await this.tabRepository.listOpen(context.establishmentId);
+    return { tabs: tabs.filter((tab) => tab.isVisibleTo(context.workstationId)) };
   }
 
   async get(requester: IRequester, tabId: string) {
@@ -107,12 +113,22 @@ export class PosService {
     return this.mutate(this.checkout.close(await this.resolve(requester), tabId, requester.accountId));
   }
 
-  /** Cancelar comanda é ação de gerência: só o dono. */
+  /**
+   * Cancelar venda é ação de gerência. O admin logado no painel cancela direto;
+   * no terminal, o operador só cancela com o PIN do administrador (autorização
+   * de supervisor), e o cancelamento fica registrado em nome de quem autorizou.
+   */
   async cancel(requester: IRequester, tabId: string, data: ICancelTabDto) {
+    let authorizedBy = requester.accountId;
     if (!requester.canManageEstablishment) {
-      throw new ForbiddenError("Só o dono do negócio pode cancelar vendas.");
+      if (!data.adminPin || !requester.tenantId) {
+        throw new ForbiddenError("O cancelamento precisa ser autorizado com o PIN do administrador.");
+      }
+      const admin = await this.coreGateway.verifyAdminPin(requester.tenantId, data.adminPin);
+      if (!admin) throw new ForbiddenError("PIN de administrador inválido.");
+      authorizedBy = admin.accountId;
     }
-    return this.mutate(this.checkout.cancel(await this.resolve(requester), tabId, data.reason, requester.accountId));
+    return this.mutate(this.checkout.cancel(await this.resolve(requester), tabId, data.reason, authorizedBy));
   }
 
   async summary(requester: IRequester) {

@@ -316,6 +316,9 @@ model Tab {
   label           String
   // Mesa do Cardápio Digital (quando a comanda nasceu de um pedido da mesa).
   tableId         String?
+  // Terminal de PDV (estação) dono da venda. Null = compartilhada (venda da mesa
+  // ainda não assumida por nenhum caixa, ou aberta pelo painel).
+  workstationId   String?
   status          TabStatus     @default(OPEN)
   discountType    DiscountType?
   // PERCENT: pontos-base (1000 = 10%); AMOUNT: centavos.
@@ -336,6 +339,7 @@ model Tab {
   @@unique([establishmentId, businessDate, number])
   @@index([establishmentId, status])
   @@index([establishmentId, tableId, status])
+  @@index([establishmentId, workstationId, status])
   @@map("tabs")
 }
 

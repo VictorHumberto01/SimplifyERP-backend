@@ -9,7 +9,8 @@ export class GetTabUseCase {
 
   async execute(context: IPosContext, tabId: string) {
     const tab = await this.tabRepository.getById(tabId);
-    if (!tab || tab.establishmentId !== context.establishmentId) {
+    // Venda de outro caixa responde 404: um terminal não enxerga o movimento do outro.
+    if (!tab || tab.establishmentId !== context.establishmentId || !tab.isVisibleTo(context.workstationId)) {
       throw new ResourceNotFoundError("Venda não encontrada.");
     }
     return { tab };

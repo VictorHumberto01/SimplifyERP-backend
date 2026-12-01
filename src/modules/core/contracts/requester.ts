@@ -10,12 +10,15 @@ export interface IRequester {
   tenantId: string | null;
   /** Dono do estabelecimento: configura cardápio, mesas, alertas da cozinha. */
   canManageEstablishment: boolean;
+  /** Estação (terminal) em que a sessão foi aberta; null no painel. */
+  workstationId: string | null;
 }
 
-export function toRequester(account: Account): IRequester {
+export function toRequester(account: Account, workstationId: string | null = null): IRequester {
   return {
     accountId: account.id,
     tenantId: account.tenantId,
     canManageEstablishment: account.role.value === AccountRole.OWNER,
+    workstationId,
   };
 }

@@ -2,6 +2,7 @@ import { FastifyReply, FastifyRequest } from "fastify";
 import { container, injectable } from "tsyringe";
 import { TeamMemberPresenter } from "@/modules/core/http/presenters/team-member-presenter";
 import { ListTeamService } from "@/modules/core/services/team/list-team-service";
+import { AdminPinService } from "@/modules/core/services/team/admin-pin-service";
 import { ICreateOperatorDto, IUpdateOperatorDto, OperatorService } from "@/modules/core/services/team/operator-service";
 
 type OperatorParams = { Params: { accountId: string } };
@@ -21,6 +22,11 @@ export class TeamController {
   public async updateOperator(req: FastifyRequest<OperatorParams & { Body: IUpdateOperatorDto }>, reply: FastifyReply) {
     const { account } = await container.resolve(OperatorService).update(req.account, req.params.accountId, req.body);
     return reply.status(200).send({ operator: TeamMemberPresenter.toHttp(account) });
+  }
+
+  public async setAdminPin(req: FastifyRequest<{ Body: { pin: string } }>, reply: FastifyReply) {
+    await container.resolve(AdminPinService).set(req.account, req.body.pin);
+    return reply.status(200).send({ hasPin: true });
   }
 
   public async removeOperator(req: FastifyRequest<OperatorParams>, reply: FastifyReply) {

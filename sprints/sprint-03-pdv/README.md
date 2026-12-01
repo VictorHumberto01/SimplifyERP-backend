@@ -30,3 +30,13 @@ Módulo de domínio: **PDV** (ver [`../../docs/domain-model.md`](../../docs/doma
 - Telas: área `/dashboard/pdv` (Caixa, Resumo do dia), `/dashboard/estoque` e ambos no terminal da estação.
 - Cortes: sem emissão fiscal (Fase 4), sem ficha técnica/curva ABC (Fase 2), sem taxa de serviço, quantidades
   só inteiras (venda por peso fica para depois).
+
+### Vários terminais de PDV e cancelamento autorizado (adicionado depois)
+
+- Cada venda pertence ao terminal (estação) que a abriu (`Tab.workstationId`). Um terminal só vê e mexe nas
+  próprias vendas; a venda da mesa nasce **compartilhada** e passa a ser do caixa que receber o pagamento ou
+  finalizar. O painel do admin vê todas, com o nome do caixa.
+- Resumo do dia: no terminal, só aquele caixa; no painel, total geral + quebra por caixa (`byWorkstation`).
+- Cancelar venda: o admin no painel cancela direto; no terminal exige o **PIN de administrador** (autorização de
+  supervisor), registrado em nome de quem autorizou. O admin define o PIN em Estações e operadores; ele não abre
+  sessão em estação e nunca coincide com o PIN de um operador. Tentativas limitadas (rate limit).

@@ -16,7 +16,8 @@ export async function handleOrderPlaced(event: OrderPlaced) {
   const coreGateway = container.resolve(CoreGateway);
   if (!(await coreGateway.isModuleEnabled(event.tenantId, ModuleKey.POS))) return;
 
-  const context = { tenantId: event.tenantId, establishmentId: event.establishmentId };
+  // Venda da mesa nasce compartilhada: qualquer caixa pode recebê-la (quem receber vira o dono).
+  const context = { tenantId: event.tenantId, establishmentId: event.establishmentId, workstationId: null };
   const { tab } = await container.resolve(IntakeOrderUseCase).execute(context, {
     orderId: event.orderId,
     dailyNumber: event.dailyNumber,

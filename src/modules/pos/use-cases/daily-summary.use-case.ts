@@ -10,7 +10,10 @@ export class DailySummaryUseCase {
   constructor(@inject("tabRepository") private readonly tabRepository: ITabRepository) {}
 
   async execute(context: IPosContext, businessDate = toBusinessDate()) {
-    const tabs = await this.tabRepository.listByBusinessDate(context.establishmentId, businessDate);
+    // No terminal: só o movimento daquele caixa. No painel: tudo.
+    const tabs = (await this.tabRepository.listByBusinessDate(context.establishmentId, businessDate)).filter((t) =>
+      context.workstationId ? t.workstationId === context.workstationId : true,
+    );
     const closed = tabs.filter((t) => t.status === TabStatus.CLOSED);
 
     const byMethod = Object.fromEntries(Object.values(PaymentMethod).map((m) => [m, 0])) as Record<PaymentMethod, number>;
@@ -23,6 +26,17 @@ export class DailySummaryUseCase {
     }
 
     const totalCents = closed.reduce((sum, t) => sum + t.totalCents, 0);
+
+    // Fechamento por caixa (chave "" = vendas finalizadas pelo painel).
+    const byWorkstation = new Map<string, { workstationId: string | null; closedCount: number; totalCents: number }>();
+    for (const tab of closed) {
+      const key = tab.workstationId ?? "";
+      const entry = byWorkstation.get(key) ?? { workstationId: tab.workstationId, closedCount: 0, totalCents: 0 };
+      entry.closedCount += 1;
+      entry.totalCents += tab.totalCents;
+      byWorkstation.set(key, entry);
+    }
+
     return {
       businessDate,
       closedCount: closed.length,
@@ -33,6 +47,7 @@ export class DailySummaryUseCase {
       averageTicketCents: closed.length ? Math.round(totalCents / closed.length) : 0,
       changeCents,
       byMethod,
+      byWorkstation: [...byWorkstation.values()].sort((a, b) => b.totalCents - a.totalCents),
       closedTabs: closed,
     };
   }

@@ -23,6 +23,7 @@ function toDomain(record: TabRecord): Tab {
       number: record.number,
       label: record.label,
       tableId: record.tableId,
+      workstationId: record.workstationId,
       status: record.status,
       discount:
         record.discountType && record.discountValue ? Discount.create(record.discountType, record.discountValue) : null,
@@ -121,6 +122,7 @@ export class PrismaTabRepository implements ITabRepository {
       number: tab.number,
       label: tab.label,
       tableId: tab.tableId,
+      workstationId: tab.workstationId,
       status: tab.status,
       discountType: tab.discount?.type ?? null,
       discountValue: tab.discount?.value ?? null,

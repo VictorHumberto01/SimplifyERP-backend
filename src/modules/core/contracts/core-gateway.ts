@@ -4,6 +4,8 @@ import { inject, injectable } from "tsyringe";
 import { IEnabledModuleRepository } from "../repositories/enabled-module-repository";
 import { IEstablishmentRepository } from "../repositories/establishment-repository";
 import { IWorkstationRepository } from "../repositories/workstation-repository";
+import { IAccountRepository } from "../repositories/account-repository";
+import { PinHasher } from "../cryptography/pin-hasher";
 import { AccountRole } from "../entities/value-objects/role";
 
 /** Quem quer usar um módulo: a conta, o tenant, o papel e (no terminal) a estação. */
@@ -46,7 +48,26 @@ export class CoreGateway {
     private readonly establishmentRepository: IEstablishmentRepository,
     @inject("workstationRepository")
     private readonly workstationRepository: IWorkstationRepository,
+    @inject("accountRepository")
+    private readonly accountRepository: IAccountRepository,
   ) {}
+
+  /**
+   * Autorização de supervisor (como a "senha de gerente" dos PDVs): devolve o
+   * admin do negócio dono deste PIN, ou null. Usado para liberar ações sensíveis
+   * no terminal, como cancelar uma venda.
+   */
+  async verifyAdminPin(tenantId: string, pin: string): Promise<{ accountId: string; name: string } | null> {
+    let pinHash: string;
+    try {
+      pinHash = PinHasher.hash(tenantId, pin);
+    } catch {
+      return null;
+    }
+    const account = await this.accountRepository.getByPinHash(tenantId, pinHash);
+    if (!account || account.role.value !== AccountRole.OWNER) return null;
+    return { accountId: account.id, name: account.name };
+  }
 
   async isModuleEnabled(tenantId: string, module: ModuleKey): Promise<boolean> {
     if (module === ModuleKey.CORE) return true;
@@ -81,6 +102,12 @@ export class CoreGateway {
     const workstation = workstationId ? await this.workstationRepository.getById(workstationId) : null;
     if (!workstation || workstation.tenantId !== tenantId || !workstation.isPaired) return null;
     return workstation.allowsOperator(accountId) ? workstation : null;
+  }
+
+  /** Nomes das estações do tenant (para exibir "Caixa 1", "Caixa 2"... em outros módulos). */
+  async listWorkstationNames(tenantId: string): Promise<Record<string, string>> {
+    const workstations = await this.workstationRepository.listByTenantId(tenantId);
+    return Object.fromEntries(workstations.map((w) => [w.id, w.name]));
   }
 
   /** Por enquanto cada tenant tem um único estabelecimento (criado no signup). */

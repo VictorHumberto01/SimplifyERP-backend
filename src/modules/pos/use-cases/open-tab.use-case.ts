@@ -12,6 +12,7 @@ export class OpenTabUseCase {
   constructor(@inject("tabRepository") private readonly tabRepository: ITabRepository) {}
 
   async execute(context: IPosContext, data: { label?: string | null; tableId?: string | null; openedById?: string | null }) {
+    // A venda nasce no terminal que a abriu (ou compartilhada, se veio do painel/da mesa).
     const open = await this.tabRepository.listOpen(context.establishmentId);
     if (open.length >= MAX_OPEN_TABS) {
       throw new BadRequestError(`Limite de ${MAX_OPEN_TABS} vendas abertas atingido.`);
@@ -19,7 +20,14 @@ export class OpenTabUseCase {
 
     const businessDate = toBusinessDate();
     const number = await this.tabRepository.nextNumber(context.establishmentId, businessDate);
-    const tab = Tab.open({ ...context, businessDate, number, ...data });
+    const tab = Tab.open({
+      tenantId: context.tenantId,
+      establishmentId: context.establishmentId,
+      workstationId: context.workstationId,
+      businessDate,
+      number,
+      ...data,
+    });
     await this.tabRepository.save(tab);
     return { tab };
   }

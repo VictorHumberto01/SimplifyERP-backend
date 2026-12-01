@@ -28,6 +28,7 @@ import { TerminalService } from "../terminal/terminal-service";
 import { WorkstationService } from "../workstation/workstation-service";
 import { ListTeamService } from "./list-team-service";
 import { OperatorService } from "./operator-service";
+import { AdminPinService } from "./admin-pin-service";
 
 describe("Workstations, operators and terminal", () => {
   let accounts: InMemoryAccountRepository;
@@ -62,7 +63,7 @@ describe("Workstations, operators and terminal", () => {
     terminal = new TerminalService(
       workstations,
       accounts,
-      new CoreGateway(modules, establishments, workstations),
+      new CoreGateway(modules, establishments, workstations, accounts),
       new ListEnabledModulesUseCase(modules),
       new GenerateTokenUseCase(encrypter),
       new CreateSessionUseCase(sessions),
@@ -213,6 +214,37 @@ describe("Workstations, operators and terminal", () => {
       await operatorService.create(requester, { name: "Ana", pin: "4321", workstationIds: [] });
       await accounts.save(makeAccount({ tenantId: "tenant-2" } as never));
       expect((await listTeam.execute(requester)).accounts).toHaveLength(2);
+    });
+  });
+
+  describe("admin PIN (supervisor authorization)", () => {
+    it("the owner sets a PIN that never collides with operators and never opens a station session", async () => {
+      const requester = owner();
+      await accounts.save(requester);
+      const { workstation, deviceToken } = await pairedStation();
+      await operatorService.create(requester, { name: "Ana", pin: "4321", workstationIds: [workstation.id] });
+
+      const adminPin = new AdminPinService(accounts);
+      await expect(adminPin.set(requester, "4321")).rejects.toThrow(DuplicateResourceError);
+      await adminPin.set(requester, "8080");
+      await expect(operatorService.create(requester, { name: "Bia", pin: "8080", workstationIds: [] })).rejects.toThrow(
+        DuplicateResourceError,
+      );
+
+      // PIN de admin autoriza, mas não entra em estação.
+      await expect(terminal.loginWithPin(deviceToken, "8080", {})).rejects.toThrow(UnauthorizedError);
+
+      const modules = new InMemoryEnabledModuleRepository();
+      const gateway = new CoreGateway(modules, new InMemoryEstablishmentRepository(), workstations, accounts);
+      expect(await gateway.verifyAdminPin("tenant-1", "8080")).toEqual({ accountId: requester.id, name: requester.name });
+      expect(await gateway.verifyAdminPin("tenant-1", "4321")).toBeNull(); // PIN de operador não autoriza
+      expect(await gateway.verifyAdminPin("tenant-2", "8080")).toBeNull();
+      expect(await gateway.verifyAdminPin("tenant-1", "abc")).toBeNull();
+    });
+
+    it("operators cannot set an admin PIN", async () => {
+      const operator = makeAccount({ role: Role.loadRole(AccountRole.OPERATOR), tenantId: "tenant-1" } as never);
+      await expect(new AdminPinService(accounts).set(operator, "1234")).rejects.toThrow(ForbiddenError);
     });
   });
 });
