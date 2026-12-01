@@ -4,7 +4,7 @@ Contexto rápido para qualquer agente (ou humano) que for mexer neste repositór
 
 ## O que é o SimplifyERP
 
-Sistema de gestão para pequenos negócios (restaurantes, lojas, cafés) que substitui caderno de estoque +
+Sistema de gestão para pequenos negócios de qualquer segmento (mercados, lojas, restaurantes, cafés...) que substitui caderno de estoque +
 app de vendas + planilha financeira por um hub único. Módulos ligam/desligam conforme o negócio cresce —
 o cliente só paga pela complexidade que usa. Visão de produto completa em [`docs/`](./docs), especialmente
 [`docs/modules.md`](./docs/modules.md) e [`docs/roadmap.md`](./docs/roadmap.md).
@@ -59,11 +59,23 @@ src/modules/<modulo>/
   container.ts              # Registro de DI (tsyringe) do módulo
 ```
 
-Módulos existentes: `src/modules/core` (auth, Tenant, Establishment, EnabledModule, equipe — o bounded
-context "Core") e `src/modules/digital-menu` (cardápio, mesas/QR Code, pedidos e kanban da cozinha). Módulos
-futuros (PDV, ...) seguem a mesma estrutura, isolados uns dos outros — comunicação entre módulos só via
-contratos explícitos ou domain events, nunca acessando o domínio um do outro diretamente. O contrato público
-do Core fica em `src/modules/core/contracts/` (`CoreGateway`, `toRequester`): outros módulos usam só isso.
+Módulos existentes:
+- `src/modules/core` — auth, Tenant, Establishment, EnabledModule, estações e operadores (bounded context "Core").
+- `src/modules/digital-menu` — cardápio, mesas/QR Code, pedidos da mesa e kanban da cozinha.
+- `src/modules/pos` — PDV: vendas (entidade `Tab`; "comanda" num restaurante), itens, desconto, pagamentos,
+  resumo do dia.
+- `src/modules/inventory` — Estoque: produtos (SKU/código de barras), movimentações e saldo.
+
+**O ERP é agnóstico de segmento:** o tipo de negócio é a combinação de módulos ativos (PDV + Estoque = mercado;
+PDV + Estoque + Cardápio Digital = restaurante...). Nada no código nem nos textos deve assumir restaurante. O PDV,
+por exemplo, monta o catálogo pelos módulos ativos (`SaleCatalog`): produtos do Estoque e/ou itens do cardápio,
+ou só itens avulsos quando nenhum dos dois está ativo.
+
+Módulos são isolados — comunicação só via contratos explícitos (`<modulo>/contracts/`) ou domain events, nunca
+acessando o domínio um do outro. Contratos atuais: `core/contracts` (`CoreGateway`, `toRequester`),
+`digital-menu/contracts/menu-catalog-gateway`, `inventory/contracts/product-catalog-gateway`. Eventos de
+integração: `OrderPlaced` (pedido da mesa → venda da mesa no PDV) e `TabClosed` (venda finalizada → baixa no
+Estoque); os handlers são registrados em `src/infra/http/main.ts`.
 
 **Padrões que valem a pena conhecer antes de mexer:**
 - Autorização por role é feita na camada de **service**, não em middleware: `requester.role.hasPermission(AccountRole.SUPER_ADMIN)` → `throw new ForbiddenError(...)`. Não existe guard de rota por role — `authenticate` (`src/infra/http/middlewares/authenticate.ts`) só verifica o JWT e popula `req.account`.
@@ -94,10 +106,10 @@ completos. Resumo:
 - Sprints concluídas guardam nos arquivos de task o que foi de fato feito, incluindo decisões tomadas no
   caminho e cortes de escopo explícitos — leia a task antes de assumir que algo não existe.
 
-Status atual: **Sprint 00 (Fundação)**, **Sprint 01 (Core)** e **Sprint 02 (Cardápio Digital)** concluídas —
-auth, multi-tenancy, módulos por tenant, operadores, cardápio publicável, mesas com QR Code, pedido pelo
-celular e kanban da cozinha em tempo real. Próxima: PDV (Sprint 03) — ver
-[`sprints/README.md`](./sprints/README.md) pra tabela de status atualizada.
+Status atual: Sprints **00 (Fundação)**, **01 (Core)**, **02 (Cardápio Digital)** e **03 (PDV)** concluídas, mais
+uma primeira versão do **Estoque** (antecipada da Fase 2 para o PDV funcionar em negócios sem cardápio) e parte
+da **Sprint 04** (consultores, estações e operadores). Ver [`sprints/README.md`](./sprints/README.md) pra tabela
+de status atualizada.
 
 ## Testes
 
