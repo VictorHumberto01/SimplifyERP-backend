@@ -25,10 +25,10 @@ export class CheckoutTabUseCase {
     return { tab };
   }
 
-  async registerPayment(context: IPosContext, tabId: string, data: IRegisterPaymentDto, createdById: string) {
+  async registerPayment(context: IPosContext, tabId: string, data: IRegisterPaymentDto, createdById: string, cashSessionId: string) {
     const { tab } = await this.getTab.execute(context, tabId);
     tab.claimBy(context.workstationId);
-    const payment = tab.registerPayment({ ...data, createdById });
+    const payment = tab.registerPayment({ ...data, createdById, cashSessionId });
     await this.persist(tab.id, () => this.tabRepository.save(tab));
     return { tab, payment };
   }

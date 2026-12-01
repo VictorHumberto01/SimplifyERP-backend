@@ -52,6 +52,7 @@ export interface INewPayment {
   /** Dinheiro: valor entregue pelo cliente (>= amount). */
   receivedCents?: number | null;
   createdById?: string | null;
+  cashSessionId?: string | null;
 }
 
 const MAX_ITEMS = 300;
@@ -246,7 +247,14 @@ export class Tab extends BaseEntity<ITabProps> {
       change = Money.fromCents(received.cents - amount.cents);
     }
 
-    const payment = TabPayment.create({ method: data.method, amount, received, change, createdById: data.createdById ?? null });
+    const payment = TabPayment.create({
+      method: data.method,
+      amount,
+      received,
+      change,
+      createdById: data.createdById ?? null,
+      cashSessionId: data.cashSessionId ?? null,
+    });
     this.props.payments.push(payment);
     this.touch();
     this.addDomainEvent(new PaymentRegistered(this.id, this.tenantId, this.establishmentId, payment.method, amount.cents));
@@ -276,7 +284,12 @@ export class Tab extends BaseEntity<ITabProps> {
         this.tenantId,
         this.establishmentId,
         this.totalCents,
-        this.props.items.map((item) => ({ productId: item.productId, menuItemId: item.menuItemId, quantity: item.quantity })),
+        this.props.items.map((item) => ({
+          productId: item.productId,
+          menuItemId: item.menuItemId,
+          quantity: item.quantity,
+          unitPriceCents: item.unitPrice.cents,
+        })),
       ),
     );
   }

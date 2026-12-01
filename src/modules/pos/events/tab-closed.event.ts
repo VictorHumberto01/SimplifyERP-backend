@@ -4,6 +4,8 @@ export interface ITabClosedItem {
   productId: string | null;
   menuItemId: string | null;
   quantity: number;
+  /** Preço unitário de tabela da linha (sem o desconto da venda). */
+  unitPriceCents: number;
 }
 
 /**

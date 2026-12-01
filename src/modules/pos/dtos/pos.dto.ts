@@ -45,6 +45,25 @@ export interface IRefundPaymentDto {
   adminPin?: string | null;
 }
 
+export type ICountedDto = Partial<Record<PaymentMethod, number>>;
+
+export interface IOpenCashDto {
+  openingFloatCents: number;
+}
+
+export interface ICashMovementDto {
+  amountCents: number;
+  reason?: string | null;
+  /** Sangria no terminal: PIN do administrador. */
+  adminPin?: string | null;
+}
+
+export interface ICloseCashDto {
+  /** Contado por forma de pagamento (dinheiro obrigatório). */
+  counted: ICountedDto;
+  notes?: string | null;
+}
+
 export interface ICancelTabDto {
   reason: string;
   /** PIN do administrador — exigido quando quem cancela não é o admin (ex.: operador no terminal). */
