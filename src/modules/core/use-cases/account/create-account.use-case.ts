@@ -46,6 +46,11 @@ export class CreateAccountUseCase {
 
     return { account };
   }
+
+  /** Salva alterações feitas logo após a criação (ex. vincular estação de trabalho). */
+  async persist(account: Account, tx?: unknown): Promise<Account> {
+    return this.accountRepository.save(account, tx);
+  }
 }
 
 const createAccountSchema = object({

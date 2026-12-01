@@ -9,6 +9,7 @@ export class AccountPresenter {
       role: account.role.value,
       mustChangePassword: account.mustChangePassword,
       mfaEnabled: account.mfaEnabled,
+      tenantId: account.tenantId,
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
     };

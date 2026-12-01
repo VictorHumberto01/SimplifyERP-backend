@@ -21,12 +21,14 @@ interface ICreateTenantWithEstablishmentRequest {
   password: string;
   establishmentName: string;
   establishmentDocument?: string | null;
+  /** Módulos liberados pelo consultor na criação (padrão: escopo do MVP). */
+  modules?: ModuleKey[];
 }
 
-// Modules turned on automatically at signup, matching the MVP scope in
-// docs/modules.md — Estoque/Financeiro/Fiscal stay off until the tenant
-// enables them later via PATCH /v1/establishment/modules/:module.
-const DEFAULT_ENABLED_MODULES: ModuleKey[] = [ModuleKey.DIGITAL_MENU, ModuleKey.POS];
+// Módulos liberados (e já ligados) por padrão no signup, seguindo o escopo do MVP
+// em docs/modules.md. O consultor pode escolher outros na criação ou liberar
+// depois via PUT /v1/admin/tenants/:tenantId/modules/:module.
+export const DEFAULT_ALLOWED_MODULES: ModuleKey[] = [ModuleKey.DIGITAL_MENU, ModuleKey.POS];
 
 const signupSchema = object({
   ownerName: string().trim().min(2, "Nome inválido.").required("Nome é obrigatório."),
@@ -82,9 +84,12 @@ export class CreateTenantWithEstablishmentUseCase {
       });
       await this.establishmentRepository.save(establishment, tx);
 
-      for (const module of DEFAULT_ENABLED_MODULES) {
+      const allowedModules = [...new Set(request.modules ?? DEFAULT_ALLOWED_MODULES)].filter(
+        (module) => module !== ModuleKey.CORE,
+      );
+      for (const module of allowedModules) {
         await this.enabledModuleRepository.save(
-          EnabledModule.create({ tenantId: tenant.id, module, enabled: true }),
+          EnabledModule.create({ tenantId: tenant.id, module, allowed: true, enabled: true }),
           tx,
         );
       }

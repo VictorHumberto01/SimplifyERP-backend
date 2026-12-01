@@ -17,6 +17,7 @@ export interface IAccountProps {
   mfaSecretCipher?: string | null;
   mfaConfirmedAt?: Date | null;
   tenantId?: string | null;
+  pinHash?: string | null;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -39,6 +40,8 @@ export class Account extends BaseEntity<IAccountProps> {
   get mfaSecretCipher() { return this.props.mfaSecretCipher ?? null; }
   get mfaConfirmedAt() { return this.props.mfaConfirmedAt ?? null; }
   get tenantId() { return this.props.tenantId ?? null; }
+  get pinHash() { return this.props.pinHash ?? null; }
+  get hasPin() { return Boolean(this.props.pinHash); }
   get createdAt() { return this.props.createdAt; }
   get updatedAt() { return this.props.updatedAt; }
   get deletedAt() { return this.props.deletedAt; }
@@ -66,6 +69,12 @@ export class Account extends BaseEntity<IAccountProps> {
 
   assignTenant(tenantId: string) {
     this.props.tenantId = tenantId;
+    this.touch();
+  }
+
+  /** PIN do terminal (já em hash — ver cryptography/pin-hasher). */
+  setPinHash(pinHash: string) {
+    this.props.pinHash = pinHash;
     this.touch();
   }
 

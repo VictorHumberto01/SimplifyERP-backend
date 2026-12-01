@@ -22,14 +22,18 @@ model User {
   mfaSecretCipher        String?
   mfaConfirmedAt         DateTime?
   tenantId               String?
+  // PIN do operador no terminal (HMAC, único por tenant). Contas sem PIN não entram em estações.
+  pinHash                String?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
   deletedAt              DateTime?
 
-  sessions    Session[]
-  tenant      Tenant?   @relation("TenantUsers", fields: [tenantId], references: [id])
-  ownedTenant Tenant?   @relation("TenantOwner")
+  sessions     Session[]
+  tenant       Tenant?               @relation("TenantUsers", fields: [tenantId], references: [id])
+  ownedTenant  Tenant?               @relation("TenantOwner")
+  workstations WorkstationOperator[]
 
+  @@unique([tenantId, pinHash])
   @@index([tenantId])
   @@map("users")
 }
@@ -46,6 +50,7 @@ model Tenant {
   users          User[]          @relation("TenantUsers")
   establishments Establishment[]
   enabledModules EnabledModule[]
+  workstations   Workstation[]
 
   @@map("tenants")
 }
@@ -78,6 +83,9 @@ model EnabledModule {
   id        String    @id @default(uuid())
   tenantId  String
   module    ModuleKey
+  // Liberado pela Simplify (consultor) — o que o cliente contratou.
+  allowed   Boolean   @default(false)
+  // Ligado pelo dono do restaurante, entre os liberados. Ativo = allowed && enabled.
   enabled   Boolean   @default(true)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -86,6 +94,46 @@ model EnabledModule {
 
   @@unique([tenantId, module])
   @@map("enabled_modules")
+}
+
+// Computador do restaurante (ex. "Cozinha", "Caixa 1") que carrega um ou mais
+// módulos. Usuários operadores pertencem a uma estação e só acessam os módulos dela.
+model Workstation {
+  id        String      @id @default(uuid())
+  tenantId  String
+  name      String
+  modules   ModuleKey[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  deletedAt DateTime?
+
+  // Pareamento do computador (estilo "device code"): o admin gera um código,
+  // o computador troca o código por um token de dispositivo de longa duração.
+  pairingCodeHash      String?   @unique
+  pairingCodeExpiresAt DateTime?
+  deviceTokenHash      String?   @unique
+  pairedAt             DateTime?
+  lastSeenAt           DateTime?
+
+  tenant    Tenant                @relation(fields: [tenantId], references: [id])
+  operators WorkstationOperator[]
+
+  @@index([tenantId])
+  @@map("workstations")
+}
+
+// Operadores autorizados a entrar (com PIN) em cada estação.
+model WorkstationOperator {
+  workstationId String
+  accountId     String
+  createdAt     DateTime @default(now())
+
+  workstation Workstation @relation(fields: [workstationId], references: [id], onDelete: Cascade)
+  account     User        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([workstationId, accountId])
+  @@index([accountId])
+  @@map("workstation_operators")
 }
 
 model Session {
@@ -103,4 +151,130 @@ model Session {
 
   @@index([accountId])
   @@map("sessions")
+}
+
+// ---------------------------------------------------------------------------
+// Cardápio Digital
+//
+// Sem FK para Tenant/Establishment de propósito: o módulo só conhece o Core pelo
+// contrato CoreGateway (ver src/modules/core/contracts), não pelas tabelas dele.
+// ---------------------------------------------------------------------------
+
+model Menu {
+  id              String    @id @default(uuid())
+  tenantId        String
+  establishmentId String    @unique
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  items MenuItem[]
+
+  @@index([tenantId])
+  @@map("menus")
+}
+
+model MenuItem {
+  id          String   @id @default(uuid())
+  menuId      String
+  name        String
+  description String?
+  category    String?
+  priceCents  Int
+  available   Boolean  @default(true)
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  menu Menu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@index([menuId])
+  @@map("menu_items")
+}
+
+model DiningTable {
+  id              String    @id @default(uuid())
+  tenantId        String
+  establishmentId String
+  label           String
+  qrCodeToken     String    @unique
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  orders Order[]
+
+  @@index([establishmentId])
+  @@map("dining_tables")
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+  CANCELED
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  tenantId        String
+  establishmentId String
+  tableId         String
+  tableLabel      String
+  businessDate    String
+  dailyNumber     Int
+  status          OrderStatus @default(PENDING)
+  customerName    String?
+  notes           String?
+  totalCents      Int
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  preparingAt     DateTime?
+  readyAt         DateTime?
+  deliveredAt     DateTime?
+  canceledAt      DateTime?
+
+  table DiningTable @relation(fields: [tableId], references: [id])
+  items OrderItem[]
+
+  @@unique([establishmentId, businessDate, dailyNumber])
+  @@index([establishmentId, status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String  @id @default(uuid())
+  orderId        String
+  menuItemId     String
+  name           String
+  unitPriceCents Int
+  quantity       Int
+  notes          String?
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+// Numeração diária dos pedidos por estabelecimento ("pedido #12 de hoje").
+// Incremento atômico via upsert — evita corrida entre dois pedidos simultâneos.
+model OrderCounter {
+  establishmentId String
+  businessDate    String
+  lastNumber      Int    @default(0)
+
+  @@id([establishmentId, businessDate])
+  @@map("order_counters")
+}
+
+model KitchenSettings {
+  establishmentId     String   @id
+  tenantId            String
+  warningAfterMinutes Int      @default(10)
+  lateAfterMinutes    Int      @default(20)
+  updatedAt           DateTime @updatedAt
+
+  @@map("kitchen_settings")
 }

@@ -58,7 +58,7 @@ O que essa tarefa entrega, em uma frase, do ponto de vista do usuário final.
 |---|---|---|
 | [`sprint-00-fundacao`](./sprint-00-fundacao) | Infraestrutura, scaffolding e setup dos dois repositórios | Concluída |
 | [`sprint-01-core`](./sprint-01-core) | Autenticação, tenants e configuração do estabelecimento | Concluída |
-| [`sprint-02-cardapio-digital`](./sprint-02-cardapio-digital) | Cardápio publicável e pedidos via QR Code | Não iniciada |
+| [`sprint-02-cardapio-digital`](./sprint-02-cardapio-digital) | Cardápio publicável, pedidos via QR Code e kanban da cozinha | Concluída |
 | [`sprint-03-pdv`](./sprint-03-pdv) | Frente de caixa: itens, descontos, fechamento de comanda | Não iniciada |
 | [`sprint-04-hierarquia-admin`](./sprint-04-hierarquia-admin) | Cargos de staff (manager/consultant) com criação em cascata e desativação | Não iniciada |
 

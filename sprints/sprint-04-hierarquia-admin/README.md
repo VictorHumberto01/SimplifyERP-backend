@@ -6,6 +6,14 @@ Módulo de domínio: **Core** (ver [`../../docs/domain-model.md`](../../docs/dom
 
 Não depende de nenhuma sprint futura (Cardápio Digital, PDV) — pode ser feita a qualquer momento, mas faz mais sentido antes de operar com clientes reais, já que hoje só existe uma conta (`super_admin`) capaz de criar tenants.
 
+## Status parcial (entregue junto com a Sprint 02)
+
+- Feito: papel `consultant` (criado pelo `super_admin`), consultor cria tenants e **libera módulos** de qualquer
+  cliente em `/v1/admin/tenants` — isso substitui a abordagem da task-03 (o consultor não liga/desliga pelo
+  endpoint do dono: ele libera o plano, e o dono liga/desliga entre os liberados).
+- Feito também: estações de trabalho (`Workstation`) e usuários operadores por estação, gerenciados pelo dono.
+- Pendente: papel `manager`, desativação reversível de staff (`active`) e bloqueio de login (task-02).
+
 ## Regras de negócio
 
 ```

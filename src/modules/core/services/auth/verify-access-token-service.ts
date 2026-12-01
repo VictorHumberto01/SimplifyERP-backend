@@ -12,7 +12,7 @@ export class VerifyAccessTokenService {
   ) {}
 
   async execute({ accessToken }: { accessToken: string }) {
-    const { userId, type, version } = await this.verifyTokenUseCase.execute({ token: accessToken });
+    const { userId, type, version, workstationId } = await this.verifyTokenUseCase.execute({ token: accessToken });
     if (type !== TokenType.ACCESS || version === undefined) {
       throw new UnauthorizedError("Token inválido");
     }
@@ -22,6 +22,6 @@ export class VerifyAccessTokenService {
       throw new UnauthorizedError("Sessão expirada devido a troca de senha.");
     }
 
-    return { account };
+    return { account, workstationId: workstationId ?? null };
   }
 }

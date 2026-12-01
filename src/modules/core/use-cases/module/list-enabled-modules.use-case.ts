@@ -15,9 +15,14 @@ interface IListEnabledModulesRequest {
   tenantId: string;
 }
 
-interface IModuleStatus {
+export interface IModuleStatus {
   module: ModuleKey;
+  /** Liberado pela Simplify para este cliente. */
+  allowed: boolean;
+  /** Ligado pelo dono (entre os liberados). */
   enabled: boolean;
+  /** Funcionando de fato: liberado e ligado. */
+  active: boolean;
 }
 
 @injectable()
@@ -29,12 +34,17 @@ export class ListEnabledModulesUseCase {
 
   async execute({ tenantId }: IListEnabledModulesRequest): Promise<{ modules: IModuleStatus[] }> {
     const rows = await this.enabledModuleRepository.listByTenantId(tenantId);
-    const enabledByModule = new Map(rows.map((row) => [row.module, row.enabled]));
+    const byModule = new Map(rows.map((row) => [row.module, row]));
 
-    const modules = TOGGLEABLE_MODULES.map((module) => ({
-      module,
-      enabled: enabledByModule.get(module) ?? false,
-    }));
+    const modules = TOGGLEABLE_MODULES.map((module) => {
+      const row = byModule.get(module);
+      return {
+        module,
+        allowed: row?.allowed ?? false,
+        enabled: row?.enabled ?? false,
+        active: row?.active ?? false,
+      };
+    });
 
     return { modules };
   }

@@ -4,6 +4,8 @@ export interface IEncryptRequest {
   sub: string;
   type: TokenType;
   version?: number;
+  /** Sessão de operador aberta num terminal: a estação em que ele entrou. */
+  workstationId?: string;
 }
 
 export interface IEncryptResponse {
@@ -19,6 +21,7 @@ export interface IDecryptResponse {
   sub: string;
   type: TokenType;
   version?: number;
+  workstationId?: string;
 }
 
 export interface IEncrypter {

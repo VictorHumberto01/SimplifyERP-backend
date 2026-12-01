@@ -9,6 +9,7 @@ import { container } from "tsyringe";
 import { Redis } from "ioredis";
 import { logger } from "@/core/logger";
 import { setupAuthEventsLogHandler } from "@/modules/core/events/auth-events-log-handler";
+import { setupKitchenRealtimeHandler } from "@/modules/digital-menu/events/kitchen-realtime-handler";
 import { MinioFileStorage } from "@/infra/storage/minio-file-storage";
 import { PrismaDatabaseSingleton } from "../database/prisma";
 import { initialSeed } from "../database/prisma/seed";
@@ -53,6 +54,7 @@ async function main() {
   await ensureDatabaseConnection();
   await ensureRedisConnection();
   setupAuthEventsLogHandler();
+  setupKitchenRealtimeHandler();
   await ensureFileStorageBucket();
   await initialSeed();
   const address = await app.listen({ port: env.port, host: "0.0.0.0" });

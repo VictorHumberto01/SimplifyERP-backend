@@ -16,6 +16,8 @@ export interface IAccountRepository {
   getById(id: string): Promise<Account | null>;
   getByEmail(email: string): Promise<Account | null>;
   getByPasswordResetToken(token: string): Promise<Account | null>;
+  listByTenantId(tenantId: string): Promise<Account[]>;
+  getByPinHash(tenantId: string, pinHash: string): Promise<Account | null>;
   // upsert
   save(data: Account, tx?: unknown): Promise<Account>;
 }

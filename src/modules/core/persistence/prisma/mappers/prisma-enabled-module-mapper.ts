@@ -12,6 +12,7 @@ export class PrismaEnabledModuleMapper
       id: enabledModule.id,
       tenantId: enabledModule.tenantId,
       module: enabledModule.module,
+      allowed: enabledModule.allowed,
       enabled: enabledModule.enabled,
       createdAt: enabledModule.createdAt,
       updatedAt: enabledModule.updatedAt,
@@ -23,6 +24,7 @@ export class PrismaEnabledModuleMapper
       {
         tenantId: enabledModule.tenantId,
         module: enabledModule.module,
+        allowed: enabledModule.allowed,
         enabled: enabledModule.enabled,
         createdAt: enabledModule.createdAt,
         updatedAt: enabledModule.updatedAt,

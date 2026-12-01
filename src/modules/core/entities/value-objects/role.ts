@@ -5,6 +5,8 @@ export enum AccountRole {
   USER = "user",
   OWNER = "owner",
   OPERATOR = "operator",
+  /** Equipe da Simplify que atende os restaurantes (cria clientes, libera módulos). */
+  CONSULTANT = "consultant",
 }
 
 export class Role {
@@ -32,5 +34,10 @@ export class Role {
 
   public isSuperAdmin() {
     return this._value === AccountRole.SUPER_ADMIN;
+  }
+
+  /** Conta da Simplify (não de um restaurante): super admin ou consultor. */
+  public isStaff() {
+    return this._value === AccountRole.SUPER_ADMIN || this._value === AccountRole.CONSULTANT;
   }
 }

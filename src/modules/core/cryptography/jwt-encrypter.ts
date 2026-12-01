@@ -18,9 +18,9 @@ export class JwtEncrypter implements IEncrypter {
     }
   }
 
-  encrypt({ type, sub, version }: IEncryptRequest): IEncryptResponse {
+  encrypt({ type, sub, version, workstationId }: IEncryptRequest): IEncryptResponse {
     const expiresIn = this.getTokenExpirationTime(type);
-    const token = jwt.sign({ type, version }, env.jwt.secret, {
+    const token = jwt.sign({ type, version, ...(workstationId ? { wsid: workstationId } : {}) }, env.jwt.secret, {
       algorithm: "HS256",
       subject: sub,
       issuer: "simplifyerp-api",
@@ -46,6 +46,7 @@ export class JwtEncrypter implements IEncrypter {
       throw new UnauthorizedError("Token inválido");
     }
 
-    return payload as unknown as IDecryptResponse;
+    const { sub, type, version, wsid } = payload as jwt.JwtPayload & { type: TokenType; version?: number; wsid?: string };
+    return { sub: sub as string, type, version, workstationId: wsid };
   }
 }

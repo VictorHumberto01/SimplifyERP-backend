@@ -17,8 +17,9 @@ export async function authenticate(req: FastifyRequest, reply: FastifyReply) {
     const [scheme, accessToken] = req.headers.authorization?.split(" ") ?? [];
     if (scheme !== "Bearer" || !accessToken) throw new UnauthorizedError("Token inválido");
 
-    const { account } = await container.resolve(VerifyAccessTokenService).execute({ accessToken });
+    const { account, workstationId } = await container.resolve(VerifyAccessTokenService).execute({ accessToken });
     req.account = account;
+    req.workstationId = workstationId;
 
     const path = req.url.split("?")[0];
 

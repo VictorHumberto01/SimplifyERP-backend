@@ -8,6 +8,7 @@ import { DomainEvents } from "@/core/events/domain-events";
 import { inject, injectable } from "tsyringe";
 import { ILoginWithEmailAndPasswordDto } from "../../dtos/auth.dto";
 import { Account } from "../../entities/account";
+import { AccountRole } from "../../entities/value-objects/role";
 import { AccountLoggedInEvent } from "../../events/account-logged-in.event";
 import { AccountLoginFailedEvent } from "../../events/account-login-failed.event";
 
@@ -49,6 +50,10 @@ export class CredentialsLoginService {
         throw new UnauthorizedError(
           "Esta conta foi desativada. Por favor, entre em contato com o administrador.",
         );
+      }
+
+      if (account.role.value === AccountRole.OPERATOR) {
+        throw new UnauthorizedError("Operadores entram pelo computador da estação, com o PIN.");
       }
 
       const isPasswordValid = await account.password.comparePasswords(password);

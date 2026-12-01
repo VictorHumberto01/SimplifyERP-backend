@@ -28,7 +28,15 @@ export class PrismaEstablishmentRepository implements IEstablishmentRepository {
   }
 
   async listByTenantId(tenantId: string): Promise<Establishment[]> {
-    const records = await this.prisma.establishment.findMany({ where: { tenantId, deletedAt: null } });
+    const records = await this.prisma.establishment.findMany({
+      where: { tenantId, deletedAt: null },
+      orderBy: { createdAt: "asc" },
+    });
     return records.map((record) => this.prismaEstablishmentMapper.toDomain(record));
+  }
+
+  async getById(id: string): Promise<Establishment | null> {
+    const record = await this.prisma.establishment.findFirst({ where: { id, deletedAt: null } });
+    return record ? this.prismaEstablishmentMapper.toDomain(record) : null;
   }
 }
