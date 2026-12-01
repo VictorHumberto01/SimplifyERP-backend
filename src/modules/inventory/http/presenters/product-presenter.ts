@@ -29,6 +29,7 @@ export class ProductPresenter {
   static movement(movement: IStockMovement) {
     return {
       id: movement.id,
+      productId: movement.productId,
       type: movement.type,
       quantity: movement.quantity,
       balanceAfter: movement.balanceAfter,
