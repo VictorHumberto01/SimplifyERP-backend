@@ -15,6 +15,8 @@ interface ICreateAccountUseCaseRequest {
   role: AccountRole;
   mustChangePassword?: boolean;
   tenantId?: string | null;
+  /** PIN já em hash (operadores): gravado junto com a conta, numa única escrita. */
+  pinHash?: string | null;
 }
 
 @injectable()
@@ -39,12 +41,18 @@ export class CreateAccountUseCase {
         role: Role.loadRole(request.role),
         mustChangePassword: request.mustChangePassword ?? false,
         tenantId: request.tenantId ?? null,
+        pinHash: request.pinHash ?? null,
         deletedAt: null,
       }),
       tx,
     );
 
     return { account };
+  }
+
+  /** Salva alterações feitas logo após a criação (ex. vincular estação de trabalho). */
+  async persist(account: Account, tx?: unknown): Promise<Account> {
+    return this.accountRepository.save(account, tx);
   }
 }
 

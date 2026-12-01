@@ -4,7 +4,6 @@ import { DomainEvents } from "@/core/events/domain-events";
 import { ForbiddenError } from "@/core/errors/forbidden-error";
 import { ISignupDto } from "../../dtos/signup.dto";
 import { Account } from "../../entities/account";
-import { AccountRole } from "../../entities/value-objects/role";
 import { AccountLoggedInEvent } from "../../events/account-logged-in.event";
 import { CreateTenantWithEstablishmentUseCase } from "../../use-cases/tenant/create-tenant-with-establishment.use-case";
 import { GenerateTokenUseCase } from "../../use-cases/token/generate-token.use-case";
@@ -22,9 +21,9 @@ export class SignupService {
   ) {}
 
   async execute({ userAgent, ip, ...request }: ISignupDto, requester: Account) {
-    // Por enquanto o app é entregue como uma consultoria: só o super admin
-    // cria tenants (com seus donos), não há cadastro público self-service.
-    if (!requester.role.hasPermission(AccountRole.SUPER_ADMIN)) {
+    // Por enquanto o app é entregue como uma consultoria: só a equipe da Simplify
+    // (super admin ou consultor) cria tenants, não há cadastro público self-service.
+    if (!requester.role.isStaff()) {
       throw new ForbiddenError("Você não tem permissão para criar um novo tenant.");
     }
 

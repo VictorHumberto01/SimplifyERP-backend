@@ -20,6 +20,11 @@ export async function fastifyErrorHandler(
   if (error instanceof ForbiddenError) return reply.status(403).send({ message: error.message });
   if (error instanceof ResourceNotFoundError) return reply.status(404).send({ message: error.message });
 
+  // Violação de unicidade no banco (Prisma P2002): conflito, não erro interno.
+  if ("code" in error && (error as { code?: unknown }).code === "P2002") {
+    return reply.status(409).send({ message: "Já existe um registro com esses dados." });
+  }
+
   if ("statusCode" in error && typeof error.statusCode === "number" && error.statusCode < 500) {
     return reply.status(error.statusCode).send({ message: error.message });
   }

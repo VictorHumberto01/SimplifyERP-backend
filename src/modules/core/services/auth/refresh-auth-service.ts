@@ -24,7 +24,7 @@ export class RefreshAuthService {
   ) {}
 
   async execute({ refreshToken, userAgent, ip }: IRefreshAuthDto) {
-    const { userId, type, version } = await this.verifyTokenUseCase.execute({ token: refreshToken });
+    const { userId, type, version, workstationId } = await this.verifyTokenUseCase.execute({ token: refreshToken });
     if (type !== TokenType.REFRESH || version === undefined) {
       throw new UnauthorizedError("Token inválido");
     }
@@ -56,11 +56,13 @@ export class RefreshAuthService {
     session.revoke();
     await this.sessionRepository.save(session);
 
-    const { token: accessToken } = this.generateTokenUseCase.execute({ type: TokenType.ACCESS, userId, version });
+    // Sessão de terminal continua presa à mesma estação.
+    const { token: accessToken } = this.generateTokenUseCase.execute({ type: TokenType.ACCESS, userId, version, workstationId });
     const { token: newRefreshToken, expiresAt } = this.generateTokenUseCase.execute({
       type: TokenType.REFRESH,
       userId,
       version,
+      workstationId,
     });
 
     await this.createSessionUseCase.execute({

@@ -1,4 +1,5 @@
 import { BadRequestError } from "@/core/errors/bad-request.error";
+import { ForbiddenError } from "@/core/errors/forbidden-error";
 import { DomainEvents } from "@/core/events/domain-events";
 import { ModuleKey } from "@prisma/client";
 import { inject, injectable } from "tsyringe";
@@ -24,9 +25,10 @@ export class ToggleModuleUseCase {
       throw new BadRequestError("O módulo Core é sempre habilitado e não pode ser alterado.");
     }
 
-    const enabledModule =
-      (await this.enabledModuleRepository.getByTenantAndModule(tenantId, module)) ??
-      EnabledModule.create({ tenantId, module, enabled });
+    const enabledModule = await this.enabledModuleRepository.getByTenantAndModule(tenantId, module);
+    if (!enabledModule?.allowed) {
+      throw new ForbiddenError("Este módulo não está liberado para o seu estabelecimento. Fale com seu consultor.");
+    }
 
     enabledModule.setEnabled(enabled);
     await this.enabledModuleRepository.save(enabledModule);

@@ -20,6 +20,10 @@ export class InMemoryAccountRepository implements IAccountRepository {
       );
     }
 
+    if (filters.role) {
+      accounts = accounts.filter((item) => item.role.value === filters.role);
+    }
+
     if (filters.name) {
       accounts = accounts.filter((item) => item.name.includes(filters.name!));
     }
@@ -47,6 +51,14 @@ export class InMemoryAccountRepository implements IAccountRepository {
         (item) => item.passwordResetToken === token && !item.deletedAt,
       ) || null
     );
+  }
+
+  async listByTenantId(tenantId: string): Promise<Account[]> {
+    return this.items.filter((item) => item.tenantId === tenantId && !item.deletedAt);
+  }
+
+  async getByPinHash(tenantId: string, pinHash: string): Promise<Account | null> {
+    return this.items.find((item) => item.tenantId === tenantId && item.pinHash === pinHash && !item.deletedAt) ?? null;
   }
 
   async save(data: Account): Promise<Account> {

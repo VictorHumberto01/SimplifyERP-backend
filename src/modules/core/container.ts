@@ -4,12 +4,14 @@ import { ISessionRepository } from "@/modules/core/repositories/session-reposito
 import { ITenantRepository } from "@/modules/core/repositories/tenant-repository";
 import { IEstablishmentRepository } from "@/modules/core/repositories/establishment-repository";
 import { IEnabledModuleRepository } from "@/modules/core/repositories/enabled-module-repository";
+import { IWorkstationRepository } from "@/modules/core/repositories/workstation-repository";
 import { container } from "tsyringe";
 import { PrismaAccountRepository } from "@/modules/core/persistence/prisma/repositories/prisma-account-repository";
 import { PrismaSessionRepository } from "@/modules/core/persistence/prisma/repositories/prisma-session-repository";
 import { PrismaTenantRepository } from "@/modules/core/persistence/prisma/repositories/prisma-tenant-repository";
 import { PrismaEstablishmentRepository } from "@/modules/core/persistence/prisma/repositories/prisma-establishment-repository";
 import { PrismaEnabledModuleRepository } from "@/modules/core/persistence/prisma/repositories/prisma-enabled-module-repository";
+import { PrismaWorkstationRepository } from "@/modules/core/persistence/prisma/repositories/prisma-workstation-repository";
 import { JwtEncrypter } from "@/modules/core/cryptography/jwt-encrypter";
 
 container.registerSingleton<IAccountRepository>("accountRepository", PrismaAccountRepository);
@@ -18,3 +20,4 @@ container.registerSingleton<ITenantRepository>("tenantRepository", PrismaTenantR
 container.registerSingleton<IEstablishmentRepository>("establishmentRepository", PrismaEstablishmentRepository);
 container.registerSingleton<IEnabledModuleRepository>("enabledModuleRepository", PrismaEnabledModuleRepository);
 container.registerSingleton<IEncrypter>("encrypter", JwtEncrypter);
+container.registerSingleton<IWorkstationRepository>("workstationRepository", PrismaWorkstationRepository);

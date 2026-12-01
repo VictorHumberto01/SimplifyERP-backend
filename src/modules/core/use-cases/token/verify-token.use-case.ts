@@ -11,6 +11,7 @@ interface Response {
   userId: string;
   type: TokenType;
   version?: number;
+  workstationId?: string;
 }
 
 @injectable()
@@ -19,8 +20,8 @@ export class VerifyTokenUseCase {
 
   execute({ token }: Request): Response {
     try {
-      const { sub, type, version } = this.encrypter.decrypt({ token });
-      return { userId: sub, type, version };
+      const { sub, type, version, workstationId } = this.encrypter.decrypt({ token });
+      return { userId: sub, type, version, workstationId };
     } catch {
       throw new UnauthorizedError("Token inválido");
     }

@@ -17,7 +17,7 @@ function requireTenantId(req: FastifyRequest): string {
 export class ModuleController {
   public async list(req: FastifyRequest, reply: FastifyReply) {
     const tenantId = requireTenantId(req);
-    const { modules } = await container.resolve(ListModulesService).execute(tenantId);
+    const { modules } = await container.resolve(ListModulesService).execute(tenantId, req.account, req.workstationId);
     return reply.status(200).send({ modules: EnabledModulePresenter.toHttp(modules) });
   }
 
@@ -28,11 +28,13 @@ export class ModuleController {
     const tenantId = requireTenantId(req);
     const { enabledModule } = await container
       .resolve(ToggleModuleService)
-      .execute(tenantId, req.params.module, req.body.enabled);
+      .execute(tenantId, req.params.module, req.body.enabled, req.account);
 
     return reply.status(200).send({
       module: enabledModule.module,
+      allowed: enabledModule.allowed,
       enabled: enabledModule.enabled,
+      active: enabledModule.active,
     });
   }
 }

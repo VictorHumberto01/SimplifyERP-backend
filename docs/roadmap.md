@@ -6,15 +6,15 @@ O desenvolvimento segue a mesma lógica que o produto oferece ao cliente: começ
 
 Objetivo: um restaurante consegue cadastrar seu cardápio e começar a tirar pedidos em **menos de 30 minutos**, sem taxa de implantação e sem suporte técnico presencial.
 
-- [ ] **Core do Sistema** — autenticação, gestão de usuários, cadastro de estabelecimento, módulos habilitados por tenant.
-- [ ] **Cardápio Digital** — cardápio publicável, atendimento de mesa via QR Code, recebimento de pedidos em tempo real.
-- [ ] **Frente de Caixa (PDV)** — lançamento de itens, descontos, fechamento de comanda e pagamento.
+- [x] **Core do Sistema** — autenticação, gestão de usuários, cadastro de estabelecimento, módulos habilitados por tenant.
+- [x] **Cardápio Digital** — cardápio publicável, atendimento de mesa via QR Code, recebimento de pedidos em tempo real.
+- [x] **Frente de Caixa (PDV)** — lançamento de itens, descontos, fechamento de comanda e pagamento.
 
 ## Fase 2 — Estoque & Insumos
 
 - [ ] Ficha técnica por item do cardápio.
-- [ ] Baixa automática de ingredientes a partir dos pedidos do PDV/Cardápio Digital.
-- [ ] Alertas de estoque mínimo.
+- [ ] Baixa automática de ingredientes a partir dos pedidos do PDV/Cardápio Digital. *(já existe a baixa de produtos vendidos no PDV — Estoque v1; falta a ficha técnica para ingredientes)*
+- [x] Alertas de estoque mínimo. *(filtro "abaixo do mínimo" no Estoque v1)*
 - [ ] Curva ABC para priorização de compras.
 
 ## Fase 3 — Gestão Financeira

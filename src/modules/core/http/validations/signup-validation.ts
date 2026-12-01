@@ -1,4 +1,6 @@
-import { object, string } from "yup";
+import { array, mixed, object, string } from "yup";
+import { ModuleKey } from "@prisma/client";
+import { TOGGLEABLE_MODULES } from "@/modules/core/use-cases/module/list-enabled-modules.use-case";
 
 export class SignupValidation {
   public static signup() {
@@ -13,6 +15,7 @@ export class SignupValidation {
           .required("Senha é obrigatória"),
         establishmentName: string().trim().min(2, "Nome do estabelecimento inválido").required("Nome do estabelecimento é obrigatório"),
         establishmentDocument: string().trim().nullable(),
+        modules: array(mixed<ModuleKey>().oneOf(TOGGLEABLE_MODULES, "Módulo inválido").required()).optional(),
       }).noUnknown(true, "O cadastro contém campos não permitidos"),
     });
   }

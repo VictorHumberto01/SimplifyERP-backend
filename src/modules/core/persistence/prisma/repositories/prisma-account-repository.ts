@@ -75,6 +75,20 @@ export class PrismaAccountRepository implements IAccountRepository {
     return this.prismaAccountMapper.toDomain(user);
   }
 
+  async listByTenantId(tenantId: string): Promise<Account[]> {
+    const users = await this.prisma.user.findMany({
+      where: { tenantId, deletedAt: null },
+      orderBy: { createdAt: "asc" },
+    });
+
+    return users.map((user) => this.prismaAccountMapper.toDomain(user));
+  }
+
+  async getByPinHash(tenantId: string, pinHash: string): Promise<Account | null> {
+    const user = await this.prisma.user.findFirst({ where: { tenantId, pinHash, deletedAt: null } });
+    return user ? this.prismaAccountMapper.toDomain(user) : null;
+  }
+
   async save(data: Account, tx?: unknown): Promise<Account> {
     const client = (tx as Prisma.TransactionClient | undefined) ?? this.prisma;
     const persistenceData = this.prismaAccountMapper.toPersistence(data);
