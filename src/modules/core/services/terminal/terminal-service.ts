@@ -44,7 +44,7 @@ export class TerminalService {
   async pair(code: string) {
     const workstation = await this.workstationRepository.getByPairingCodeHash(PairingCode.hash(code));
     if (!workstation || !workstation.isPairingCodeValid()) {
-      throw new ResourceNotFoundError("Código inválido ou expirado. Gere um novo código no painel do restaurante.");
+      throw new ResourceNotFoundError("Código inválido ou expirado. Gere um novo código no painel do negócio.");
     }
 
     const deviceToken = PairingCode.generateDeviceToken();

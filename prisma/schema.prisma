@@ -278,3 +278,170 @@ model KitchenSettings {
 
   @@map("kitchen_settings")
 }
+
+// ---------------------------------------------------------------------------
+// PDV (Frente de Caixa)
+//
+// Como no Cardápio Digital, sem FK para tabelas de outros módulos: integração só
+// por contratos (CoreGateway, MenuCatalogGateway) e domain events (OrderPlaced).
+// ---------------------------------------------------------------------------
+
+enum TabStatus {
+  OPEN
+  CLOSED
+  CANCELED
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+}
+
+enum PaymentMethod {
+  CASH
+  CREDIT_CARD
+  DEBIT_CARD
+  PIX
+  VOUCHER
+  OTHER
+}
+
+// Comanda.
+model Tab {
+  id              String        @id @default(uuid())
+  tenantId        String
+  establishmentId String
+  businessDate    String
+  number          Int
+  label           String
+  // Mesa do Cardápio Digital (quando a comanda nasceu de um pedido da mesa).
+  tableId         String?
+  status          TabStatus     @default(OPEN)
+  discountType    DiscountType?
+  // PERCENT: pontos-base (1000 = 10%); AMOUNT: centavos.
+  discountValue   Int?
+  subtotalCents   Int           @default(0)
+  totalCents      Int           @default(0)
+  openedById      String?
+  closedById      String?
+  cancelReason    String?
+  openedAt        DateTime      @default(now())
+  closedAt        DateTime?
+  canceledAt      DateTime?
+  updatedAt       DateTime      @updatedAt
+
+  items    TabItem[]
+  payments TabPayment[]
+
+  @@unique([establishmentId, businessDate, number])
+  @@index([establishmentId, status])
+  @@index([establishmentId, tableId, status])
+  @@map("tabs")
+}
+
+model TabItem {
+  id             String   @id @default(uuid())
+  tabId          String
+  // Origem do catálogo: item do Cardápio Digital ou produto do Estoque (ou nenhum, item avulso).
+  menuItemId     String?
+  productId      String?
+  name           String
+  unitPriceCents Int
+  quantity       Int
+  notes          String?
+  // MANUAL (lançado no caixa) ou DIGITAL_MENU (veio de um pedido da mesa).
+  source         String   @default("MANUAL")
+  orderId        String?
+  orderNumber    Int?
+  createdAt      DateTime @default(now())
+
+  tab Tab @relation(fields: [tabId], references: [id], onDelete: Cascade)
+
+  @@index([tabId])
+  @@map("tab_items")
+}
+
+model TabPayment {
+  id            String        @id @default(uuid())
+  tabId         String
+  method        PaymentMethod
+  amountCents   Int
+  // Só dinheiro: valor entregue pelo cliente e troco.
+  receivedCents Int?
+  changeCents   Int           @default(0)
+  createdById   String?
+  createdAt     DateTime      @default(now())
+
+  tab Tab @relation(fields: [tabId], references: [id], onDelete: Cascade)
+
+  @@index([tabId])
+  @@map("tab_payments")
+}
+
+// Numeração diária das comandas por estabelecimento (incremento atômico).
+model TabCounter {
+  establishmentId String
+  businessDate    String
+  lastNumber      Int    @default(0)
+
+  @@id([establishmentId, businessDate])
+  @@map("tab_counters")
+}
+
+// ---------------------------------------------------------------------------
+// Estoque
+// ---------------------------------------------------------------------------
+
+model Product {
+  id              String    @id @default(uuid())
+  tenantId        String
+  establishmentId String
+  name            String
+  sku             String?
+  barcode         String?
+  category        String?
+  // Unidade de venda exibida (UN, KG, L, CX...). Quantidades são inteiras.
+  unit            String    @default("UN")
+  priceCents      Int
+  costCents       Int?
+  trackStock      Boolean   @default(true)
+  stockQuantity   Int       @default(0)
+  minStock        Int       @default(0)
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  movements StockMovement[]
+
+  @@index([establishmentId])
+  @@index([establishmentId, barcode])
+  @@map("products")
+}
+
+enum StockMovementType {
+  IN
+  ADJUSTMENT
+  SALE
+  SALE_REVERSAL
+}
+
+model StockMovement {
+  id           String            @id @default(uuid())
+  productId    String
+  type         StockMovementType
+  // Positivo entra, negativo sai.
+  quantity     Int
+  balanceAfter Int
+  reason       String?
+  // Ex.: id da venda do PDV que gerou a baixa.
+  referenceId  String?
+  createdById  String?
+  createdAt    DateTime          @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@index([referenceId])
+  @@map("stock_movements")
+}

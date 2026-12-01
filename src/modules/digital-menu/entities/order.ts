@@ -109,7 +109,23 @@ export class Order extends BaseEntity<IOrderProps> {
       canceledAt: null,
     });
 
-    order.addDomainEvent(new OrderPlaced(order.id, order.tenantId, order.establishmentId, order.dailyNumber));
+    order.addDomainEvent(
+      new OrderPlaced(
+        order.id,
+        order.tenantId,
+        order.establishmentId,
+        order.dailyNumber,
+        order.tableId,
+        order.tableLabel,
+        order.items.map((item) => ({
+          menuItemId: item.menuItemId,
+          name: item.name,
+          unitPriceCents: item.unitPrice.cents,
+          quantity: item.quantity,
+          notes: item.notes,
+        })),
+      ),
+    );
     return order;
   }
 

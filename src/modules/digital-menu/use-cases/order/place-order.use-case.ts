@@ -7,7 +7,7 @@ import { Order } from "../../entities/order";
 import { OrderItem } from "../../entities/order-item";
 import { Table } from "../../entities/table";
 import { IOrderRepository } from "../../repositories/order-repository";
-import { toBusinessDate } from "../../utils/business-date";
+import { toBusinessDate } from "@/core/utils/business-date";
 
 /**
  * Cliente envia o pedido pela mesa. Preço e nome vêm sempre do cardápio no
