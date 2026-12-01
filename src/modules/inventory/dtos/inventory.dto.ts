@@ -10,6 +10,9 @@ export interface IProductDto {
   sku?: string | null;
   barcode?: string | null;
   category?: string | null;
+  brand?: string | null;
+  supplierId?: string | null;
+  maxStock?: number | null;
   unit?: ProductUnit;
   priceCents: number;
   costCents?: number | null;
@@ -20,9 +23,15 @@ export interface IProductDto {
   initialStock?: number;
 }
 
+/**
+ * Movimentação manual: IN = entrada avulsa (+); ADJUSTMENT = acerto (+/-);
+ * LOSS = perda/avaria (−); INTERNAL_USE = consumo interno (−). Em LOSS e
+ * INTERNAL_USE a quantidade é informada positiva e sai do estoque.
+ */
+export type ManualMovementType = "IN" | "ADJUSTMENT" | "LOSS" | "INTERNAL_USE";
+
 export interface IStockEntryDto {
-  /** IN = entrada (compra/recebimento); ADJUSTMENT = acerto de inventário (+/-). */
-  type: "IN" | "ADJUSTMENT";
+  type: ManualMovementType;
   quantity: number;
   reason?: string | null;
 }

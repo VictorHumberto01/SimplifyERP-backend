@@ -5,6 +5,7 @@ import { Product, ProductUnit } from "@/modules/inventory/entities/product";
 import { IStockMovement, StockMovementType } from "@/modules/inventory/entities/stock-movement";
 import {
   IListProductsFilters,
+  IMovementSearch,
   INewStockMovement,
   IProductRepository,
 } from "@/modules/inventory/repositories/product-repository";
@@ -62,9 +63,12 @@ export class PrismaProductRepository implements IProductRepository {
       sku: product.sku,
       barcode: product.barcode,
       category: product.category,
+      brand: product.brand,
+      supplierId: product.supplierId,
       unit: product.unit,
       priceCents: product.priceCents,
       costCents: product.costCents,
+      maxStock: product.maxStock,
       trackStock: product.trackStock,
       minStock: product.minStock,
       active: product.active,
@@ -92,11 +96,61 @@ export class PrismaProductRepository implements IProductRepository {
           type: movement.type,
           quantity: movement.quantity,
           balanceAfter: product.stockQuantity,
+          unitCostCents: movement.unitCostCents ?? null,
+          unitPriceCents: movement.unitPriceCents ?? null,
           reason: movement.reason ?? null,
           referenceId: movement.referenceId ?? null,
           createdById: movement.createdById ?? null,
         },
       });
+    });
+  }
+
+  async applyPurchase(
+    productId: string,
+    data: { quantity: number; unitCostCents: number; reason?: string | null; referenceId?: string | null; createdById?: string | null },
+  ): Promise<IStockMovement> {
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const current = await tx.product.findUniqueOrThrow({
+        where: { id: productId },
+        select: { stockQuantity: true, costCents: true },
+      });
+      const averageCost = Product.weightedAverageCost(current.stockQuantity, current.costCents, data.quantity, data.unitCostCents);
+      const product = await tx.product.update({
+        where: { id: productId },
+        data: {
+          stockQuantity: { increment: data.quantity },
+          costCents: averageCost,
+          lastPurchaseCostCents: data.unitCostCents,
+        },
+        select: { stockQuantity: true },
+      });
+      return tx.stockMovement.create({
+        data: {
+          productId,
+          type: "PURCHASE",
+          quantity: data.quantity,
+          balanceAfter: product.stockQuantity,
+          unitCostCents: data.unitCostCents,
+          reason: data.reason ?? null,
+          referenceId: data.referenceId ?? null,
+          createdById: data.createdById ?? null,
+        },
+      });
+    });
+  }
+
+  async searchMovements(establishmentId: string, search: IMovementSearch) {
+    return this.prisma.stockMovement.findMany({
+      where: {
+        product: { establishmentId },
+        ...(search.productId ? { productId: search.productId } : {}),
+        ...(search.types?.length ? { type: { in: search.types } } : {}),
+        ...(search.referenceIds ? { referenceId: { in: search.referenceIds } } : {}),
+        ...(search.from || search.to ? { createdAt: { gte: search.from, lt: search.to } } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: Math.min(search.limit ?? 200, 5000),
     });
   }
 

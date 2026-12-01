@@ -368,6 +368,8 @@ model TabItem {
 model TabPayment {
   id            String        @id @default(uuid())
   tabId         String
+  // Turno de caixa em que o pagamento entrou (conferência do fechamento).
+  cashSessionId String?
   method        PaymentMethod
   amountCents   Int
   // Só dinheiro: valor entregue pelo cliente e troco.
@@ -397,24 +399,30 @@ model TabCounter {
 // ---------------------------------------------------------------------------
 
 model Product {
-  id              String    @id @default(uuid())
-  tenantId        String
-  establishmentId String
-  name            String
-  sku             String?
-  barcode         String?
-  category        String?
+  id                    String    @id @default(uuid())
+  tenantId              String
+  establishmentId       String
+  name                  String
+  sku                   String?
+  barcode               String?
+  category              String?
+  brand                 String?
+  // Fornecedor padrão (usado na sugestão de compra).
+  supplierId            String?
   // Unidade de venda exibida (UN, KG, L, CX...). Quantidades são inteiras.
-  unit            String    @default("UN")
-  priceCents      Int
-  costCents       Int?
-  trackStock      Boolean   @default(true)
-  stockQuantity   Int       @default(0)
-  minStock        Int       @default(0)
-  active          Boolean   @default(true)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  deletedAt       DateTime?
+  unit                  String    @default("UN")
+  priceCents            Int
+  costCents             Int?
+  lastPurchaseCostCents Int?
+  trackStock            Boolean   @default(true)
+  stockQuantity         Int       @default(0)
+  minStock              Int       @default(0)
+  // Estoque ideal: a sugestão de compra completa até aqui.
+  maxStock              Int?
+  active                Boolean   @default(true)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
 
   movements StockMovement[]
 
@@ -428,24 +436,207 @@ enum StockMovementType {
   ADJUSTMENT
   SALE
   SALE_REVERSAL
+  PURCHASE
+  LOSS
+  INTERNAL_USE
+  INVENTORY_COUNT
 }
 
 model StockMovement {
-  id           String            @id @default(uuid())
-  productId    String
-  type         StockMovementType
+  id             String            @id @default(uuid())
+  productId      String
+  type           StockMovementType
   // Positivo entra, negativo sai.
-  quantity     Int
-  balanceAfter Int
-  reason       String?
+  quantity       Int
+  balanceAfter   Int
+  // Custo unitário no momento (custo médio na venda/saída; custo da nota na compra).
+  unitCostCents  Int?
+  // Preço de venda unitário (só SALE): base da curva ABC e da margem por produto.
+  unitPriceCents Int?
+  reason         String?
   // Ex.: id da venda do PDV que gerou a baixa.
-  referenceId  String?
-  createdById  String?
-  createdAt    DateTime          @default(now())
+  referenceId    String?
+  createdById    String?
+  createdAt      DateTime          @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, createdAt])
   @@index([referenceId])
   @@map("stock_movements")
+}
+
+model Supplier {
+  id              String    @id @default(uuid())
+  tenantId        String
+  establishmentId String
+  name            String
+  // CNPJ ou CPF (só dígitos).
+  document        String?
+  contactName     String?
+  email           String?
+  phone           String?
+  notes           String?
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  purchases PurchaseEntry[]
+
+  @@index([establishmentId])
+  @@map("suppliers")
+}
+
+enum PurchaseEntryStatus {
+  DRAFT
+  POSTED
+  CANCELED
+}
+
+// Entrada de mercadoria (compra): ao lançar, dá entrada no estoque e recalcula o custo médio.
+model PurchaseEntry {
+  id              String              @id @default(uuid())
+  tenantId        String
+  establishmentId String
+  supplierId      String?
+  documentNumber  String?
+  issuedAt        DateTime?
+  status          PurchaseEntryStatus @default(DRAFT)
+  notes           String?
+  totalCents      Int                 @default(0)
+  createdById     String?
+  postedById      String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  postedAt        DateTime?
+
+  supplier Supplier?           @relation(fields: [supplierId], references: [id])
+  items    PurchaseEntryItem[]
+
+  @@index([establishmentId, status])
+  @@map("purchase_entries")
+}
+
+model PurchaseEntryItem {
+  id            String @id @default(uuid())
+  entryId       String
+  productId     String
+  quantity      Int
+  unitCostCents Int
+
+  entry PurchaseEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+  @@map("purchase_entry_items")
+}
+
+enum InventoryCountStatus {
+  OPEN
+  FINISHED
+  CANCELED
+}
+
+// Inventário (contagem física): ao finalizar, a diferença vira acerto de estoque.
+model InventoryCount {
+  id              String               @id @default(uuid())
+  tenantId        String
+  establishmentId String
+  status          InventoryCountStatus @default(OPEN)
+  notes           String?
+  createdById     String?
+  finishedById    String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  finishedAt      DateTime?
+
+  items InventoryCountItem[]
+
+  @@index([establishmentId, status])
+  @@map("inventory_counts")
+}
+
+model InventoryCountItem {
+  id               String @id @default(uuid())
+  countId          String
+  productId        String
+  // Saldo no sistema quando a contagem foi finalizada (relatório da diferença).
+  expectedQuantity Int?
+  countedQuantity  Int?
+
+  count InventoryCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+
+  @@unique([countId, productId])
+  @@map("inventory_count_items")
+}
+
+// ---------------------------------------------------------------------------
+// PDV: controle de caixa e fechamento do dia
+// ---------------------------------------------------------------------------
+
+enum CashSessionStatus {
+  OPEN
+  CLOSED
+}
+
+// Turno de caixa de um terminal (ou do painel, quando workstationId é null).
+model CashSession {
+  id                String            @id @default(uuid())
+  tenantId          String
+  establishmentId   String
+  workstationId     String?
+  businessDate      String
+  status            CashSessionStatus @default(OPEN)
+  openingFloatCents Int               @default(0)
+  openedById        String?
+  closedById        String?
+  // Fechamento: contado e esperado por forma de pagamento ({ "CASH": 1000, "PIX": 500 }).
+  countedJson       Json?
+  expectedJson      Json?
+  differenceCents   Int?
+  closingNotes      String?
+  openedAt          DateTime          @default(now())
+  closedAt          DateTime?
+
+  movements CashMovement[]
+
+  @@index([establishmentId, status])
+  @@index([establishmentId, businessDate])
+  @@map("cash_sessions")
+}
+
+enum CashMovementType {
+  SUPPLY
+  WITHDRAWAL
+}
+
+// Suprimento (entra dinheiro na gaveta) e sangria (retirada).
+model CashMovement {
+  id             String           @id @default(uuid())
+  sessionId      String
+  type           CashMovementType
+  amountCents    Int
+  reason         String?
+  createdById    String?
+  authorizedById String?
+  createdAt      DateTime         @default(now())
+
+  session CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("cash_movements")
+}
+
+// Fechamento do dia ("faturar o dia"): retrato consolidado das vendas, caixas e CMV.
+model DailyClosing {
+  id              String   @id @default(uuid())
+  tenantId        String
+  establishmentId String
+  businessDate    String
+  snapshot        Json
+  closedById      String?
+  closedAt        DateTime @default(now())
+
+  @@unique([establishmentId, businessDate])
+  @@map("daily_closings")
 }
