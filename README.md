@@ -42,6 +42,7 @@ Documentação completa em [`docs/`](./docs):
 | [`docs/architecture.md`](./docs/architecture.md) | Por que Monolito Modular, estrutura de alto nível, diagrama de infraestrutura |
 | [`docs/system-design.md`](./docs/system-design.md) | Fluxo de dados ponta a ponta, papel de Postgres/Redis/BullMQ, requisitos não-funcionais |
 | [`docs/domain-model.md`](./docs/domain-model.md) | DDD tático — Bounded Contexts, Aggregates, Entities, Value Objects, convenção de camadas |
+| [`docs/database.md`](./docs/database.md) | Diagrama ER do banco: visão geral, por módulo e completo |
 | [`docs/modules.md`](./docs/modules.md) | Escopo do MVP e módulos futuros (crescimento sob demanda) |
 | [`docs/roadmap.md`](./docs/roadmap.md) | Fases de desenvolvimento e adoção |
 
