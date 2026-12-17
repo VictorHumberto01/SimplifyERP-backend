@@ -4,14 +4,22 @@ import { ForbiddenError } from "@/core/errors/forbidden-error";
 import { ResourceNotFoundError } from "@/core/errors/resource-not-found-error";
 import { CoreGateway } from "@/modules/core/contracts/core-gateway";
 import { IRequester } from "@/modules/core/contracts/requester";
+import {
+  InMemoryInventoryCountRepository,
+  InMemoryPurchaseEntryRepository,
+  InMemorySupplierRepository,
+} from "../tests/in-memory-procurement-repositories";
 import { InMemoryProductRepository } from "../tests/in-memory-product-repository";
+import { InventoryCountUseCase } from "../use-cases/inventory-count.use-case";
+import { InventoryReportsUseCase } from "../use-cases/inventory-reports.use-case";
+import { ProcurementUseCase } from "../use-cases/procurement.use-case";
 import { SaveProductUseCase } from "../use-cases/save-product.use-case";
 import { StockMovementUseCase } from "../use-cases/stock-movement.use-case";
 import { InventoryService } from "./inventory-service";
 
-const owner: IRequester = { accountId: "owner", tenantId: "tenant-1", canManageEstablishment: true };
-const stockClerk: IRequester = { accountId: "clerk", tenantId: "tenant-1", canManageEstablishment: false };
-const otherTenant: IRequester = { accountId: "x", tenantId: "tenant-2", canManageEstablishment: true };
+const owner: IRequester = { accountId: "owner", tenantId: "tenant-1", canManageEstablishment: true, workstationId: null };
+const stockClerk: IRequester = { accountId: "clerk", tenantId: "tenant-1", canManageEstablishment: false, workstationId: null };
+const otherTenant: IRequester = { accountId: "x", tenantId: "tenant-2", canManageEstablishment: true, workstationId: null };
 
 function build() {
   const gateway = {
@@ -20,7 +28,12 @@ function build() {
   const products = new InMemoryProductRepository();
   const save = new SaveProductUseCase(products);
   const stock = new StockMovementUseCase(products, save);
-  return { service: new InventoryService(gateway, products, save, stock), products, stock };
+  const suppliers = new InMemorySupplierRepository();
+  const procurement = new ProcurementUseCase(suppliers, new InMemoryPurchaseEntryRepository(), products);
+  const counts = new InventoryCountUseCase(new InMemoryInventoryCountRepository(), products);
+  const reports = new InventoryReportsUseCase(products, suppliers);
+  const service = new InventoryService(gateway, products, save, stock, procurement, counts, reports);
+  return { service, products, stock };
 }
 
 describe("InventoryService", () => {

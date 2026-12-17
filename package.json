@@ -9,7 +9,7 @@
     "test:watch": "vitest",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
-    "build": "rm -rf dist && tsc",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "format": "prettier --write ./src ./prisma",
     "lint": "eslint ./src",
     "prepare": "husky",

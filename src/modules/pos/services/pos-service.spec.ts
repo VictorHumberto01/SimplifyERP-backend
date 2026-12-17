@@ -152,7 +152,7 @@ describe("PosService", () => {
 
   it("orders from the digital menu land on the table's open tab, without duplicates", async () => {
     const { intake, service, burger } = await build();
-    const context = { tenantId: "tenant-1", establishmentId: "est-tenant-1" };
+    const context = { tenantId: "tenant-1", establishmentId: "est-tenant-1", workstationId: null };
     const order = (orderId: string, number: number) => ({
       orderId,
       dailyNumber: number,
@@ -212,7 +212,7 @@ describe("PosService", () => {
       expect(closed[0].items).toEqual([{ productId: rice.id, menuItemId: null, quantity: 3, unitPriceCents: 2799 }]);
 
       // Handler do Estoque (idempotente se o evento chegar duas vezes).
-      const context = { tenantId: "tenant-1", establishmentId: "est-tenant-1" };
+      const context = { tenantId: "tenant-1", establishmentId: "est-tenant-1", workstationId: null };
       await stock.consumeForSale(context, tab.id, [{ productId: rice.id, quantity: 3 }]);
       await stock.consumeForSale(context, tab.id, [{ productId: rice.id, quantity: 3 }]);
       expect((await products.getById(rice.id))!.stockQuantity).toBe(7);
